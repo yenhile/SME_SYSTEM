@@ -32,19 +32,19 @@ export async function runRound1Checks(ctx){
   // Locked record always uses server contents, even with a stale private recovery.
   const published=await h.db.portalRequest.findUniqueOrThrow({where:{id:h.expandedFixtures[0].id}}),local='LOCAL RECOVERY IS NOT THE SUBMITTED COMPANY';
   await evaluate('localStorage.setItem("sme_portal_token",'+JSON.stringify(f.portalToken)+');sessionStorage.setItem('+JSON.stringify('sme_portal_v2_active:'+accountA.id)+','+JSON.stringify(published.id)+');sessionStorage.setItem('+JSON.stringify('sme_portal_v2:'+accountA.id+':'+published.id)+','+JSON.stringify(JSON.stringify({data:{...published.data,companyName:local},baseRevision:published.revision-1,step:1,updatedAt:new Date().toISOString(),conflict:true}))+')');
-  await navigate(site+'/portal');await wait('document.querySelector("#v2-companyName")');
+  await navigate(site+'/portal#dang-nhap');await wait('document.querySelector("#v2-companyName")');
   check(await evaluate('document.querySelector("#v2-companyName").value==='+JSON.stringify(published.data.companyName)),'locked record displays server value');
   check(await evaluate('document.querySelector(".v2-retained-recovery")?.textContent.includes('+JSON.stringify(local)+')'),'local recovery shown separately');
   check(!await evaluate('!!document.querySelector(".v2-conflict")'),'locked recovery cannot activate editable conflict');
   await screenshot('r2-server-and-private-recovery');
   await evaluate('sessionStorage.removeItem('+JSON.stringify('sme_portal_v2_active:'+accountA.id)+');sessionStorage.removeItem('+JSON.stringify('sme_portal_v2:'+accountA.id+':'+published.id)+')');
-  await navigate(site+'/portal');await click('Tạo đề nghị vay');await click('Tiếp tục');await wait('document.querySelector("#v2-loanType")');
+  await navigate(site+'/portal#dang-nhap');await click('Tạo đề nghị vay');await click('Tiếp tục');await wait('document.querySelector("#v2-loanType")');
   const products=await evaluate('[...document.querySelector("#v2-loanType").options].map(o=>o.value).filter(Boolean)');check(JSON.stringify(products)===JSON.stringify(['VAY_VON_LUU_DONG']),'new V2 offers only supported products');
   await screenshot('r3-supported-products');
 
   // Exercise the actual upload/replace/withdraw controls with a valid synthetic PDF.
   const uploadDraft=await api('/portal/requests',{token:f.portalToken},{formVersion:2,clientRequestId:randomUUID(),data:h.browserData});
-  await evaluate('sessionStorage.setItem('+JSON.stringify('sme_portal_v2_active:'+accountA.id)+','+JSON.stringify(uploadDraft.id)+')');await navigate(site+'/portal');await wait('document.querySelector("#v2-companyName")');
+  await evaluate('sessionStorage.setItem('+JSON.stringify('sme_portal_v2_active:'+accountA.id)+','+JSON.stringify(uploadDraft.id)+')');await navigate(site+'/portal#dang-nhap');await wait('document.querySelector("#v2-companyName")');
   await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Hồ sơ tài liệu")).click()');await wait('document.querySelector(".portal-document-manager")');
   await input('select[aria-label="Loại tài liệu 1"]','A_BUSINESS_REGISTRATION');const file=path.join(evidence,'synthetic-upload.pdf');await fs.writeFile(file,h.browserPdf);
   async function chooseFile(){const dom=await page.send('DOM.getDocument'),node=await page.send('DOM.querySelector',{nodeId:dom.root.nodeId,selector:'.portal-upload-editor input[type=file]'});await page.send('DOM.setFileInputFiles',{nodeId:node.nodeId,files:[file]});await wait('document.querySelector(".portal-upload-queue")');await click('Tải các tệp đang chờ');await wait('!document.querySelector(".portal-upload-queue")');}
@@ -57,7 +57,7 @@ export async function runRound1Checks(ctx){
   try{
     Object.assign(process.env,{SMTP_HOST:'127.0.0.1',SMTP_PORT:'1',SMTP_SECURE:'false'});delete process.env.SMTP_USER;
     const freshEmail='round1-flow-'+randomUUID()+'@example.test';
-    await evaluate('localStorage.removeItem("sme_portal_token")');await navigate(site+'/portal');await click('Tạo tài khoản doanh nghiệp');
+    await evaluate('localStorage.removeItem("sme_portal_token")');await navigate(site+'/portal#dang-nhap');await click('Tạo tài khoản doanh nghiệp');
     await input('.portal-auth input[type=email]',freshEmail);await input('.portal-auth input[type=password]',f.password);
     await input('.portal-auth input:not([type])','Synthetic full flow');await input('.portal-auth input[type=tel]','0900000000');await click('Đăng ký');
     await wait('document.querySelector(".portal-auth h2")?.textContent==="Xác minh email"&&document.querySelector(".portal-auth [role=alert]")');
@@ -102,7 +102,7 @@ async function submitToDecision(ctx,owner){
   const source=request.documents.find(d=>d.documentGroup==='B');request=await api('/portal/requests/'+request.id,owner,{data:{...request.data,annualRevenueBasis:{documentId:source.id,fullYearCompleted:true}},expectedRevision:request.revision},'PUT');
   const {navigate,evaluate,input,click,wait,screenshot,site}=ctx;
   const principal=await api('/portal/auth/me',owner);
-  await evaluate('sessionStorage.setItem('+JSON.stringify('sme_portal_v2_active:'+principal.id)+','+JSON.stringify(request.id)+')');await navigate(site+'/portal');await wait('document.querySelector("#v2-companyName")');
+  await evaluate('sessionStorage.setItem('+JSON.stringify('sme_portal_v2_active:'+principal.id)+','+JSON.stringify(request.id)+')');await navigate(site+'/portal#dang-nhap');await wait('document.querySelector("#v2-companyName")');
   const privateName='LOCAL EDIT WHILE OTHER SESSION SUBMITS';await input('#v2-companyName',privateName);
   request=await api('/portal/requests/'+request.id+'/submit',owner,{expectedRevision:request.revision,documentIds:request.documents.map(d=>d.id)});
   await click('Lưu nháp');await wait('document.querySelector(".v2-conflict")');await click('Xem bản mới nhất');await wait('document.querySelector(".v2-compare")');

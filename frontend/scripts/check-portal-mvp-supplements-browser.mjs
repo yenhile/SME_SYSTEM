@@ -68,7 +68,7 @@ async function staffOpen(f,code){
 async function portalOpen(f,reference,expectPending=true){
   // Owned private context contains only this runner's fixture recovery state.
   await evaluate('sessionStorage.clear()');
-  await navigate(site+'/portal');await wait(`document.querySelector('.portal-auth')||document.querySelector('.portal-request-list')`,'portal entry');
+  await navigate(site+'/portal#dang-nhap');await wait(`document.querySelector('.portal-auth')||document.querySelector('.portal-request-list')`,'portal entry');
   if(await evaluate(`!!document.querySelector('.portal-auth')`)){
     await input('.portal-auth input[type=email]',f.portalEmail);await input('.portal-auth input[type=password]',f.password);await click('Đăng nhập');
   }

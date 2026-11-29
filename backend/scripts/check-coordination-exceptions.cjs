@@ -46,8 +46,9 @@ async function coordinationExceptions({h,a,b,manager,approver,loan,call,createBo
   });
   expect(await call(`${endpoint}/${r.id}/approve`,manager,resolution(r,{newOfficerId:b.user.id})),201,'retry after handover rollback');
   // Loan completion closes an ordinary request in the same real workflow transaction.
-  l=await loan();await db.loanApplication.update({where:{id:l.id},data:{businessPolicyVersion:null,currentStage:'THAM_DINH',currentStatus:'PENDING_APPRAISAL',officialAmount:100000000,isDocumentComplete:true}});
+  l=await loan();
   r=expect(await call(endpoint,a,createBody(l)),201,'request before terminal workflow');
+  await db.loanApplication.update({where:{id:l.id},data:{businessPolicyVersion:null,currentStage:'THAM_DINH',currentStatus:'PENDING_APPRAISAL',officialAmount:100000000,isDocumentComplete:true}});
   expect(await call(`/workflow/${l.id}/transition`,approver,{targetStage:'HOAN_TAT',targetStatus:'APPROVED',approvedAmount:100000000,interestRate:8}),201,'existing legacy final decision');
   check((await db.assignmentChangeRequest.findUniqueOrThrow({where:{id:r.id}})).status==='OBSOLETE','terminal transaction closes pending request');
   // Independent authority can still clarify during COI; reports and authors remain intact.

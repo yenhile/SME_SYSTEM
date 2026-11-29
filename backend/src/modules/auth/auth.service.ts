@@ -1,4 +1,5 @@
 import { Injectable, UnauthorizedException, BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
+import { sortRoles } from './role-order';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma.service';
@@ -49,7 +50,7 @@ export class AuthService {
     }
     this.loginThrottle.reset(throttleKey);
 
-    const userRoles = user.roles.map((r) => r.role.code);
+    const userRoles = sortRoles(user.roles.map((r) => r.role.code));
 
     const payload = {
       sub: user.id,
@@ -120,7 +121,7 @@ export class AuthService {
       email: user.email,
       phone: user.phone,
       branchName: user.branchName,
-      roles: user.roles.map((r) => r.role.code),
+      roles: sortRoles(user.roles.map((r) => r.role.code)),
     };
   }
 }

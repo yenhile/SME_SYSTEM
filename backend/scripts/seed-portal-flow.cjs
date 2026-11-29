@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { PDFDocument } = require('pdf-lib');
 const { assertActiveBandResponse } = require('./rate-band-fixtures.cjs');
+const { validTaxCode } = require('./tax-code-fixtures.cjs');
 
 if (process.env.NODE_ENV === 'production') { console.error('Không chạy trên production.'); process.exit(1); }
 const API = process.env.API_URL || 'http://localhost:3001/api';
@@ -127,7 +128,7 @@ async function submitAppraisal(loanId, officer, spec) {
   return report.versions?.[0]?.id;
 }
 const spec = (n, over) => ({
-  taxCode: `99${RUN}${n}0`.slice(0, 10), companyName: `[MÔ PHỎNG] Công ty ${over.name}`, industry: over.industry, year: over.year, revenue: over.revenue,
+  taxCode: validTaxCode(`99${RUN}${n}`), companyName: `[MÔ PHỎNG] Công ty ${over.name}`, industry: over.industry, year: over.year, revenue: over.revenue,
   capital: over.capital, rep: over.rep, address: over.address, purpose: over.purpose, amount: over.amount, term: 12, recommend: over.recommend || 'Đề xuất cấp hạn mức vốn lưu động.',
 });
 
@@ -174,11 +175,11 @@ const spec = (n, over) => ({
   st = ok(await call(`/portal/requests/${r.id}/status`, dn3), 'tiến độ'); log.push(`${r.reference}: ${st.status.label}`);
 
   // 5. Chờ phân công
-  r = await createRequest(dn1, { ...c, taxCode: `98${RUN}50`.slice(0, 10), companyName: '[MÔ PHỎNG] Công ty TNHH Cơ khí Tân Hưng (đề nghị thứ hai)', amount: 600000000 }, { submit: true });
+  r = await createRequest(dn1, { ...c, taxCode: validTaxCode(`98${RUN}5`), companyName: '[MÔ PHỎNG] Công ty TNHH Cơ khí Tân Hưng (đề nghị thứ hai)', amount: 600000000 }, { submit: true });
   log.push(`${r.reference}: chờ phân công`);
 
   // 6. Bản nháp
-  r = await createRequest(dn2, { ...d, taxCode: `98${RUN}60`.slice(0, 10), companyName: '[MÔ PHỎNG] Công ty TNHH Dệt may Bình Minh (bản nháp)', amount: 400000000 }, { submit: false });
+  r = await createRequest(dn2, { ...d, taxCode: validTaxCode(`98${RUN}6`), companyName: '[MÔ PHỎNG] Công ty TNHH Dệt may Bình Minh (bản nháp)', amount: 400000000 }, { submit: false });
   log.push(`${r.reference}: bản nháp`);
 
   console.log(`Đã dựng ${log.length} đề nghị mô phỏng qua cổng doanh nghiệp:\n- ${log.join('\n- ')}`);

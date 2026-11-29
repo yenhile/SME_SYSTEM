@@ -13,9 +13,6 @@ export class CreateSupplementDto {
   requestContent: string;
 
   @IsOptional()
-  deadlineAt?: string;
-
-  @IsOptional()
   @IsString()
   notes?: string;
 }

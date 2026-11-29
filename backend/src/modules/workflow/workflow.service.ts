@@ -126,7 +126,7 @@ export class WorkflowService {
 
   /** Best effort after commit: only portal loans are emailed, and a delivery failure never undoes the decision. */
   private notifyDecision(loan: { id: string; applicationCode: string; currentStatus: LoanStatus; rejectionReasonCode?: string | null }) {
-    if (!this.mailer || (loan.currentStatus !== LoanStatus.APPROVED && loan.currentStatus !== LoanStatus.REJECTED)) return;
+    if (!this.mailer || (loan.currentStatus !== LoanStatus.APPROVED && loan.currentStatus !== LoanStatus.REJECTED && loan.currentStatus !== LoanStatus.CLOSED_TIMEOUT)) return;
     const mailer = this.mailer;
     const outcome = loan.currentStatus;
     void (async () => {
@@ -134,7 +134,7 @@ export class WorkflowService {
       if (!request?.account?.email) return;
       const reason = outcome === LoanStatus.REJECTED
         ? (isPublicRejectionReasonCode(loan.rejectionReasonCode) ? PUBLIC_REJECTION_REASONS[loan.rejectionReasonCode] : GENERIC_REJECTION)
-        : null;
+        : outcome === LoanStatus.CLOSED_TIMEOUT ? PUBLIC_REJECTION_REASONS[OVERDUE_CLOSE_REASON_CODE] : null;
       await mailer.sendDecisionResult(request.account.email, request.reference, loan.applicationCode, outcome, reason);
     })().catch(() => this.logger.warn(`Không gửi được email kết quả hồ sơ ${loan.applicationCode}.`));
   }
@@ -147,7 +147,7 @@ export class WorkflowService {
     if (user.activeRole !== 'QUAN_LY') throw new ForbiddenException('Chỉ Quản lý được đóng hồ sơ quá hạn bổ sung.');
     const reason = dto.reason?.trim();
     if (!reason) throw new BadRequestException('Cần nhập lý do đóng hồ sơ.');
-    return this.prisma.$transaction(async tx => {
+    const closed = await this.prisma.$transaction(async tx => {
       // Khóa hồ sơ để không tranh chấp với hoàn tất bổ sung hoặc chuyển bước.
       await tx.$queryRaw`SELECT id FROM loan_applications WHERE id = ${applicationId} FOR UPDATE`;
       const loan = await tx.loanApplication.findUnique({ where: { id: applicationId } });
@@ -183,9 +183,12 @@ export class WorkflowService {
         notes: `Đóng hồ sơ do quá hạn bổ sung: ${reason}`,
       } });
       await obsoleteCoordination(tx,{applicationId},'LOAN_COMPLETED');
+      if (loan.assignedTo) await tx.internalNotification.createMany({ data: [{ userId: loan.assignedTo, applicationId, title: 'Hồ sơ đã đóng do quá hạn bổ sung', message: `Hồ sơ ${loan.applicationCode} đã được Quản lý đóng do doanh nghiệp không bổ sung chứng từ đúng hạn.` }] });
       return tx.loanApplication.update({ where: { id: applicationId }, data: {
         currentStage: StageCode.HOAN_TAT, currentStatus: LoanStatus.CLOSED_TIMEOUT, completedAt: now, rejectionReasonCode: OVERDUE_CLOSE_REASON_CODE, rejectionNote: reason, updatedAt: now,
       } });
     });
+    this.notifyDecision(closed);
+    return closed;
   }
 }

@@ -87,3 +87,23 @@ test('R1: thay đổi không làm giảm số Thẩm quyền được tính thì
     assert.equal(counts.length, 0, JSON.stringify(change));
   }
 });
+
+test('E1: khóa hoặc bỏ vai trò Quản lý cuối cùng bị chặn; còn Quản lý khác thì được', async () => {
+  const last = fixture({ target: { id: 'ql-1', username: 'nhung.nguyen', isActive: true, roles: ['QUAN_LY'] }, otherAppraisers: 0 });
+  await assert.rejects(last.service.update('ql-1', { isActive: false }, ADMIN), bad(/Quản lý chi nhánh/));
+  await assert.rejects(last.service.update('ql-1', { roles: ['CBTD'] }, ADMIN), bad(/Quản lý chi nhánh/));
+  assert.ok(!last.writes.includes('user'));
+  const spare = fixture({ target: { id: 'ql-1', username: 'nhung.nguyen', isActive: true, roles: ['QUAN_LY'] }, otherAppraisers: 1 });
+  await spare.service.update('ql-1', { isActive: false }, ADMIN);
+  assert.ok(spare.writes.includes('user'));
+});
+
+test('E2: không tạo mới tổ hợp Admin + vai trò nghiệp vụ; tài khoản đã có tổ hợp vẫn sửa thông tin được', async () => {
+  const created = fixture();
+  await assert.rejects(created.service.create({ username: 'moi', password: 'x', fullName: 'Mới', email: 'moi@bank.test', roles: ['ADMIN', 'QUAN_LY'] }, ADMIN), bad(/Admin/));
+  const added = fixture({ target: { id: 'ad-2', username: 'admin2', isActive: true, roles: ['ADMIN'] }, otherAppraisers: 5 });
+  await assert.rejects(added.service.update('ad-2', { roles: ['ADMIN', 'THAM_QUYEN'] }, ADMIN), bad(/Admin/));
+  const legacy = fixture({ target: { id: 'ad-3', username: 'admin3', isActive: true, roles: ['ADMIN', 'QUAN_LY'] }, otherAppraisers: 5 });
+  await legacy.service.update('ad-3', { fullName: 'Tên mới' }, ADMIN);
+  assert.ok(legacy.writes.includes('user'));
+});

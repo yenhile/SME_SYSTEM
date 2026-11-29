@@ -1,4 +1,5 @@
 /* Real HTTP/PostgreSQL, owned portal_v2_it_* namespace only; never public migration/seed. */
+const {validTaxCode}=require('./tax-code-fixtures.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const bcrypt=require('bcryptjs');
@@ -41,7 +42,7 @@ async function runRound3Checks(h){
   return reviewAll(r);
  }
  async function reviewAll(r){const v=await cycle(r);for(const item of v.checklist.filter(i=>!i.review||i.review.decision!=='ACCEPTED'))r=expect(await call(ip(r)+'/review',officer,{...op(r),submissionId:v.currentSubmissionId,itemId:item.id,decision:'ACCEPTED'}),201,'review');return r;}
- let r=await createRequest('7999999901'),v=await cycle(r);
+ let r=await createRequest(validTaxCode('799999100')),v=await cycle(r);
  const pendingBody={...op(r),message:'Please correct declared financial data'};
  r=expect(await call(rp(r)+'/request-correction',portal,pendingBody),201,'request correction');
  const noticeCount=await db.internalNotification.count({where:{userId:officer.user.id,requestId:r.id,title:'Doanh nghiệp đề nghị chỉnh sửa'}});
@@ -109,7 +110,7 @@ async function runRound3Checks(h){
  const loan=await db.loanApplication.findUnique({where:{id:accepted.loanId}});check(loan.currentStatus==='RECEIVED'&&loan.companySnapshot.annualRevenue==='2000000','new Loan captures reconciled data');
  check(await db.loanApplication.count({where:{portalRequest:{id:r.id}}})===1,'exactly one Loan');
  // A second request supports UI checks without modifying accepted history.
- const ui=await createRequest('7999999902');await db.company.create({data:{...Object.fromEntries(fields.map(k=>[k,ui.data[k]])),annualRevenue:1234}});
+ const ui=await createRequest(validTaxCode('799999500'));await db.company.create({data:{...Object.fromEntries(fields.map(k=>[k,ui.data[k]])),annualRevenue:1234}});
  const uiPending=expect(await call(rp(ui)+'/request-correction',portal,{...op(ui),message:'Please review my requested correction'}),201,'prepare pending UI case');
  h.round3Fixture={requestId:ui.id,reference:ui.reference,revision:uiPending.revision,portalEmail:account.email,password,officerUsername:officer.user.username,managerUsername:manager.user.username,officerId:officer.user.id,managerId:manager.user.id,officerToken:officer.token,managerToken:manager.token};
  h.round3Actions={call,expect,reviewAll,op,portal,officer,manager};

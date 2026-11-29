@@ -77,7 +77,7 @@ async function main(){
     const form=new FormData();form.append('documentGroup',group);form.append('coverage',JSON.stringify(coverage));form.append('clientUploadId',randomUUID());form.append('expectedRevision',String(draft.revision));form.append('file',new Blob([bytes]),`browser-${group}.pdf`);draft=await api(`/portal/requests/${draft.id}/documents`,token,'POST',form);
   }
   tempDir=await fs.mkdtemp(path.join(os.tmpdir(),'sme-intake-browser-'));tempFile=path.join(tempDir,'browser-plan.pdf');await fs.writeFile(tempFile,bytes);
-  await navigate(site+'/portal');await wait(`document.querySelector('.portal-auth input[type=email]')`,'portal login');
+  await navigate(site+'/portal#dang-nhap');await wait(`document.querySelector('.portal-auth input[type=email]')`,'portal login');
   await input('.portal-auth input[type=email]',f.portalEmail);await input('.portal-auth input[type=password]',f.password);await click('Đăng nhập');await wait(`document.querySelector('.portal-request-list')`,'portal dashboard');check(true,'real portal login');
   await evaluate(`(()=>{const row=[...document.querySelectorAll('.portal-request-row')].find(x=>x.textContent.includes(${JSON.stringify(draft.reference)}));if(!row)throw Error('Missing browser fixture');row.click();})()`);await wait(`document.querySelector('.portal-wizard')`,'V2 wizard');
   check(await evaluate(`document.querySelectorAll('.v2-stepper li').length===5`),'five wizard steps');

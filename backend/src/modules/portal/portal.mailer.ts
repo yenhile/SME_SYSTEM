@@ -226,11 +226,12 @@ export class PortalMailer {
   }
 
   /** Tells the enterprise the bank's final decision with the same wording as the portal; never includes amount, rate or internal notes. */
-  async sendDecisionResult(email: string, reference: string, applicationCode: string, outcome: 'APPROVED' | 'REJECTED', rejectionLabel: string | null) {
+  async sendDecisionResult(email: string, reference: string, applicationCode: string, outcome: 'APPROVED' | 'REJECTED' | 'CLOSED_TIMEOUT', rejectionLabel: string | null) {
     const approved = outcome === 'APPROVED';
-    const subject = approved ? `SME Loan - Hồ sơ ${applicationCode} đã được phê duyệt` : `SME Loan - Hồ sơ ${applicationCode} không được chấp thuận`;
-    const heading = approved ? 'Hồ sơ vay đã được phê duyệt' : 'Hồ sơ vay không được chấp thuận';
-    const result = approved ? 'Hồ sơ đã được phê duyệt. Ngân hàng sẽ liên hệ về các bước tiếp theo.' : 'Hồ sơ không được chấp thuận.';
+    const closed = outcome === 'CLOSED_TIMEOUT';
+    const subject = approved ? `SME Loan - Hồ sơ ${applicationCode} đã được phê duyệt` : closed ? `SME Loan - Hồ sơ ${applicationCode} đã đóng do quá hạn bổ sung` : `SME Loan - Hồ sơ ${applicationCode} không được chấp thuận`;
+    const heading = approved ? 'Hồ sơ vay đã được phê duyệt' : closed ? 'Hồ sơ vay đã đóng do quá hạn bổ sung' : 'Hồ sơ vay không được chấp thuận';
+    const result = approved ? 'Hồ sơ đã được phê duyệt. Ngân hàng sẽ liên hệ về các bước tiếp theo.' : closed ? 'Hồ sơ đã được đóng do quá hạn bổ sung chứng từ. Vui lòng liên hệ ngân hàng để được hướng dẫn.' : 'Hồ sơ không được chấp thuận.';
     const reason = !approved && rejectionLabel?.trim() ? rejectionLabel.trim() : null;
     const portal = portalLink();
     const html = layout(subject, `${heading}: ${applicationCode}`, heading,

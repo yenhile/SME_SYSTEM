@@ -139,7 +139,7 @@ export function Navbar({ activeTab, onTabChange, onOpenAccountPage, onOpenIntake
                     display: 'block',
                   }}
                 >
-                  Vai trò làm việc (R6)
+                  Vai trò làm việc
                 </span>
                 <div className="role-switcher-list" style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 8px 8px' }}>
                   {user.roles.map(r => (

@@ -42,3 +42,8 @@ test('the request list groups what the enterprise must do apart from what waits 
   assert.deepEqual(rows.map(r => listGroup(r, supplements, outcomes)), ['DRAFT', 'ACTION', 'WAITING', 'WAITING', 'ACTION', 'DECIDED', 'PROCESSING']);
   assert.deepEqual(listCounts(rows, supplements, outcomes), { ALL: 7, ACTION: 2, DRAFT: 1, WAITING: 2, PROCESSING: 1, DECIDED: 1 });
 });
+
+test('E5: tab đề nghị đã tiếp nhận chưa có kết quả tên là "Đang xử lý"', async () => {
+  const { LIST_FILTERS } = await import('./home.ts');
+  assert.equal(new Map(LIST_FILTERS).get('PROCESSING'), 'Đang xử lý');
+});
