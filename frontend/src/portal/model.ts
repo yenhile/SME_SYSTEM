@@ -97,3 +97,8 @@ export function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob); const link = document.createElement('a');
   link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** Một lần tải nhiều tệp thì các tệp cùng một loại và một kỳ; tài liệu gộp nhiều loại phải tải từng tệp. */
+export function uploadCoverageError(fileCount: number, coverageCount: number): string | null {
+  return fileCount > 1 && coverageCount > 1 ? 'Nhiều tệp chỉ khai được một loại; tài liệu gộp nhiều loại thì tải từng tệp.' : null;
+}

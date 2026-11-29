@@ -21,3 +21,11 @@ test('submit requires fields and six groups', () => {
 test('clearing optional draft inputs omits blank fields and retains numeric zero', () => {
   assert.deepEqual(draftPayload({ companyName: '  ', phone: '', annualRevenue: 0, proposedAmount: undefined, industry: '  Công nghiệp  ' }), { annualRevenue: 0, industry: 'Công nghiệp' });
 });
+
+test('B: nhiều tệp chỉ khai một loại; một tệp được khai nhiều loại', async () => {
+  const { uploadCoverageError } = await import('./model.ts');
+  assert.equal(uploadCoverageError(1, 1), null);
+  assert.equal(uploadCoverageError(1, 3), null);
+  assert.equal(uploadCoverageError(4, 1), null);
+  assert.match(uploadCoverageError(2, 2), /Nhiều tệp chỉ khai được một loại/);
+});

@@ -39,7 +39,7 @@ export function summarizeHome(requests: HomeRequest[], supplementCounts: Record<
 
 export type ListFilter = 'ALL' | 'ACTION' | 'DRAFT' | 'WAITING' | 'PROCESSING' | 'DECIDED';
 export const LIST_FILTERS: ReadonlyArray<readonly [ListFilter, string]> = [
-  ['ALL', 'Tất cả'], ['ACTION', 'Cần doanh nghiệp xử lý'], ['DRAFT', 'Bản nháp'], ['WAITING', 'Chờ ngân hàng tiếp nhận'], ['PROCESSING', 'Đang thẩm định'], ['DECIDED', 'Đã có kết quả'],
+  ['ALL', 'Tất cả'], ['ACTION', 'Cần doanh nghiệp xử lý'], ['DRAFT', 'Bản nháp'], ['WAITING', 'Chờ ngân hàng tiếp nhận'], ['PROCESSING', 'Đang xử lý'], ['DECIDED', 'Đã có kết quả'],
 ];
 
 /** Nhóm của một đề nghị trên danh sách: việc doanh nghiệp phải làm được tách khỏi việc đang chờ ngân hàng. */

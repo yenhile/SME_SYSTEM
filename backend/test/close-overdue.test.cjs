@@ -9,11 +9,11 @@ const {WorkflowController}=require('../dist/modules/workflow/workflow.controller
 
 const NOW=new Date('2026-11-12T03:00:00Z');
 const manager={id:'manager',activeRole:'QUAN_LY'};
-function fixture({loan={},supplements,history}={}) {
+function fixture({loan={},supplements,history,portal=null,mailer}={}) {
   const state={loan:{id:'loan1',currentStage:'TIEP_NHAN',currentStatus:'SUPPLEMENT_REQUIRED',completedAt:null,...loan},
     supplements:supplements??[{id:'s1',status:'PENDING',requestedAt:new Date('2026-10-28T03:00:00Z'),deadlineAt:null}],
     history:history??{id:'h1',enteredAt:new Date('2026-10-27T03:00:00Z'),pausedAt:new Date('2026-10-27T05:00:00Z'),pausedDurationHours:1,slaStandardHours:4},
-    loanUpdates:[],supplementUpdates:[],historyUpdates:[],historyCreates:[],locks:0,predicted:0};
+    loanUpdates:[],supplementUpdates:[],historyUpdates:[],historyCreates:[],notices:[],mails:[],locks:0,predicted:0};
   const tx={
     $queryRaw:async()=>{state.locks++;return[];},
     loanApplication:{findUnique:async()=>state.loan,update:async({data})=>{state.loanUpdates.push(data);return{...state.loan,...data};}},
@@ -23,10 +23,11 @@ function fixture({loan={},supplements,history}={}) {
     // SLA PA1: chưa có mốc kích hoạt nên công đoạn dùng cách tính cũ; không có khoảng dừng PA1.
     slaPolicyActivation:{findFirst:async()=>null},
     applicationStagePause:{findMany:async()=>[],updateMany:async()=>({count:0})},
+    internalNotification:{createMany:async({data})=>{state.notices.push(...data);return{count:data.length};}},
   };
-  const prisma={$transaction:async fn=>fn(tx)};
+  const prisma={$transaction:async fn=>fn(tx),portalRequest:{findUnique:async()=>portal}};
   const prediction={predictForApplication:async()=>{state.predicted++;}};
-  const service=new WorkflowService(withCoordination(prisma),prediction);
+  const service=new WorkflowService(withCoordination(prisma),prediction,mailer??{sendDecisionResult:async(...args)=>{state.mails.push(args);}});
   return {state,close:(dto,user=manager)=>service.closeOverdueSupplement('loan1',dto,user,NOW)};
 }
 const rejects=async(promise,status)=>assert.rejects(promise,e=>e.getStatus()===status);
@@ -134,4 +135,28 @@ test('D4-04: manager cannot close overdue if they are assigned officer or intake
   const fIndependent = fixture({ loan: { assignedTo: 'officer-a', intakeOfficerId: 'officer-b' } });
   await fIndependent.close({ reason: 'Overdue' });
   assert.equal(fIndependent.state.loanUpdates.length, 1);
+});
+
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test("đóng quá hạn báo CBTD phụ trách trong hệ thống",async()=>{
+  const {state,close}=fixture({loan:{assignedTo:"cbtd",applicationCode:"SME-9"}});
+  await close({reason:"Lý do nội bộ không gửi doanh nghiệp"});
+  assert.equal(state.notices.length,1);
+  assert.equal(state.notices[0].userId,"cbtd");
+  assert.match(state.notices[0].title,/đóng do quá hạn bổ sung/i);
+  assert.match(state.notices[0].message,/SME-9/);
+});
+test("đóng quá hạn hồ sơ từ cổng gửi email với lý do công khai TC05, không kèm lý do nội bộ",async()=>{
+  const {state,close}=fixture({loan:{assignedTo:"cbtd",applicationCode:"SME-9"},portal:{reference:"DN-29",account:{email:"dn@example.test"}}});
+  await close({reason:"Lý do nội bộ không gửi doanh nghiệp"});await settle();await settle();
+  assert.deepEqual(state.mails,[["dn@example.test","DN-29","SME-9","CLOSED_TIMEOUT","Quá hạn thời gian bổ sung chứng từ"]]);
+  assert.doesNotMatch(JSON.stringify(state.mails),/nội bộ/);
+});
+test("hồ sơ tại quầy không gửi email; gửi email lỗi vẫn giữ hồ sơ đã đóng",async()=>{
+  const quay=fixture({loan:{assignedTo:"cbtd",applicationCode:"SME-9"}});
+  await quay.close({reason:"x"});await settle();await settle();
+  assert.equal(quay.state.mails.length,0);
+  const broken=fixture({loan:{assignedTo:"cbtd",applicationCode:"SME-9"},portal:{reference:"DN-29",account:{email:"dn@example.test"}},mailer:{sendDecisionResult:async()=>{throw new Error("brevo down");}}});
+  const result=await broken.close({reason:"x"});await settle();await settle();
+  assert.equal(result.currentStatus,"CLOSED_TIMEOUT");
 });

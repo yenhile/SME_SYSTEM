@@ -5,7 +5,7 @@ export async function runRound3BrowserChecks(ctx){
  async function shot(name,selector){await evaluate('document.querySelector('+JSON.stringify(selector)+')?.scrollIntoView({block:"center"})');await screenshot(name);}
  const prior=h.browserFixture;h.browserFixture={...prior,password:f.password,portalEmail:f.portalEmail};
  async function record(){return h.db.portalRequest.findUniqueOrThrow({where:{id:f.requestId},include:{documents:{where:{withdrawnAt:null,nextVersion:{is:null}}}}});}
- async function enterprise(){await navigate(site+'/portal');await evaluate('localStorage.clear();sessionStorage.clear()');await portalOpen(f.reference);await wait('document.querySelector(".intake-cycle")');}
+ async function enterprise(){await navigate(site+'/portal#dang-nhap');await evaluate('localStorage.clear();sessionStorage.clear()');await portalOpen(f.reference);await wait('document.querySelector(".intake-cycle")');}
  try{
   await page.send('Emulation.setDeviceMetricsOverride',{width:1365,height:1000,deviceScaleFactor:1,mobile:false});
   await staffOpen(f.officerUsername,f.reference);

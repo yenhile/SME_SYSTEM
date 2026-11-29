@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { portalApi, PortalApiError } from './client';
 import { DocumentLink } from './DocumentLink';
-import type { GroupCode, PortalData, PortalDocument, PortalFormConfig, PortalRequest, FinancialComponent } from './model';
+import { uploadCoverageError, type GroupCode, type PortalData, type PortalDocument, type PortalFormConfig, type PortalRequest, type FinancialComponent } from './model';
 
 type Coverage = { documentTypeCode: string; period?: string; components?:FinancialComponent[] };
 type QueueItem = {
@@ -83,6 +83,11 @@ export function DocumentManager({ request, config, data, disabled, onMutate, onP
     }
     if (new Set(metadata.map(entry => `${entry.documentTypeCode}:${entry.period ?? ''}`)).size !== metadata.length) {
       setFormError('Các dòng loại tài liệu và kỳ không được trùng nhau.');
+      return;
+    }
+    const coverageError = replacement ? null : uploadCoverageError(files.length, metadata.length);
+    if (coverageError) {
+      setFormError(coverageError);
       return;
     }
     if (replacement && (files.length !== 1 || queue.some(item => item.replaceId === replacement.id))) {
@@ -216,7 +221,7 @@ export function DocumentManager({ request, config, data, disabled, onMutate, onP
     <section className="portal-card portal-upload-editor" aria-label="Chọn loại và tệp tài liệu">
       <h3>{replacement ? `Thay thế ${replacement.fileName}` : `Thêm tài liệu nhóm ${groupCode} — ${group?.name ?? ''}`}</h3>
       {replacement && <p>Tạo phiên bản mới và giữ nguyên nhóm {replacement.documentGroup}; lịch sử phiên bản cũ vẫn được giữ.</p>}
-      <p>Một tệp có thể bao gồm nhiều loại tài liệu và nhiều kỳ trong cùng nhóm. Thông tin dưới đây áp dụng cho từng tệp được chọn.</p>
+      <p>Một tệp có thể gồm nhiều loại tài liệu và nhiều kỳ trong cùng nhóm. Chọn nhiều tệp cùng lúc thì chỉ khai một loại, áp cho mọi tệp.</p>
       <fieldset disabled={locked} className="portal-coverage-fields"><legend>Thông tin tài liệu</legend>
         {coverage.map((entry, index) => <div className="portal-coverage-row" key={index}>
           <label>Loại tài liệu {index + 1}<select aria-label={`Loại tài liệu ${index + 1}`} value={entry.documentTypeCode} onChange={event => setCoverage(current => current.map((row, rowIndex) => rowIndex === index ? { ...row, documentTypeCode: event.target.value,components:undefined } : row))}>
@@ -256,7 +261,7 @@ export function DocumentManager({ request, config, data, disabled, onMutate, onP
         <DocumentLink fileName={document.fileName} load={() => portalApi.download(`/requests/${request.id}/documents/${document.id}/download`)} />
         <p>{coverageLabel(document.coverage)}</p><small>{document.withdrawnAt ? 'Đã rút khỏi hồ sơ hiện hành' : 'Đã tải · Chưa xác minh bởi CBTD'}</small>
         <div className="portal-document-actions">
-          {!document.withdrawnAt && <><button type="button" className="portal-link" disabled={locked || queue.some(item => item.replaceId === document.id)} onClick={() => chooseGroup(document.documentGroup, document)}>Thay thế</button>
+          {!document.withdrawnAt && <><button type="button" className="btn btn-secondary" disabled={locked || queue.some(item => item.replaceId === document.id)} onClick={() => chooseGroup(document.documentGroup, document)}>Thay thế</button>
             <button type="button" className="portal-link" disabled={locked || queue.some(item => item.replaceId === document.id)} onClick={() => void withdraw(document)}>Rút tài liệu</button></>}
           <button type="button" className="portal-link" disabled={historyBusy[document.id]} aria-expanded={!!openHistory[document.id]} onClick={() => void showHistory(document)}>{historyBusy[document.id] ? 'Đang tải lịch sử…' : openHistory[document.id] ? 'Ẩn lịch sử' : 'Lịch sử phiên bản'}</button>
         </div>

@@ -40,7 +40,7 @@ export class SupplementsService {
       if(activeRole!==(loan.currentStage===StageCode.TIEP_NHAN?'CBTD':'THAM_QUYEN')) throw new ForbiddenException('Vai trò đang dùng không được xử lý công đoạn này.');
       if(loan.currentStage===StageCode.TIEP_NHAN && loan.assignedTo!==userId) throw new ForbiddenException('Bạn chỉ được truy cập hồ sơ được phân công.');
       portalSupplement=createMetadata(dto.items,dto.clientRequestId!);
-      const fingerprint=createHash('sha256').update(JSON.stringify({requestContent:dto.requestContent,deadlineAt:dto.deadlineAt??null,notes:dto.notes??null,items:dto.items.map(item=>({documentGroup:item.documentGroup,documentTypeCode:item.documentTypeCode,period:item.period??null,reason:item.reason}))})).digest('hex');
+      const fingerprint=createHash('sha256').update(JSON.stringify({requestContent:dto.requestContent,deadlineAt:null,notes:dto.notes??null,items:dto.items.map(item=>({documentGroup:item.documentGroup,documentTypeCode:item.documentTypeCode,period:item.period??null,reason:item.reason}))})).digest('hex');
       const linked=await tx.portalRequest.findFirst({where:{loanId:applicationId,status:'ACCEPTED'}});
       if(!linked) throw new BadRequestException('Bổ sung qua portal chỉ áp dụng hồ sơ đã tiếp nhận và liên kết Loan.');
       const previous=await tx.supplementRequest.findMany({where:{applicationId}});
@@ -66,7 +66,7 @@ export class SupplementsService {
         requestContent: dto.requestContent,
         requestedBy: userId,
         requestedAt: now,
-        deadlineAt: dto.deadlineAt ? new Date(dto.deadlineAt) : null,
+        deadlineAt: null,
         status: SupplementStatus.PENDING,
         notes: dto.notes,
         ...(portalSupplement?{portalSupplement}:{}),

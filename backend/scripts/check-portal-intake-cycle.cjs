@@ -1,3 +1,4 @@
+const {validTaxCode}=require('./tax-code-fixtures.cjs');
 const {assignmentFixture}=require('./assignment-fixtures.cjs');
 /* Real approved-policy API/PostgreSQL checks in an owned portal_v2_it_* schema.
  * No public seed/reset. startIsolated verifies target and owns cleanup of test uploads.
@@ -36,7 +37,7 @@ async function runChecks(h){
   for(const [i,code]of ['TIEP_NHAN','THAM_DINH','HOAN_TAT'].entries())await db.workflowStage.create({data:{stageCode:code,stageName:code,standardSlaHours:[8,24,4][i],orderIndex:i+1}});
   const portal=portals[0],foreign=portals[1],officer=actors.CBTD,other=actors.OTHER,manager=actors.QUAN_LY;
   const year=String(new Date(Date.now()+7*3600000).getUTCFullYear()-1);
-  const data={taxCode:'7888888888',companyName:'Synthetic Cycle Manufacturing',industry:'Sản xuất',establishedYear:2020,annualRevenue:0,charterCapital:500000000,representativeName:'Synthetic Representative',phone:'0900000000',address:'Synthetic address',loanPurpose:'Materials',loanType:'VAY_VON_LUU_DONG',proposedAmount:100000000,loanTermMonths:12,businessScope:'MANUFACTURING',revenuePeriod:year,representative:{mode:'LEGAL_REPRESENTATIVE'},submissionDeclaration:{accepted:true,version:'portal-enterprise-submission-v1'},hasExistingDebt:false,collateral:{mode:'NONE_REQUESTED'}};
+  const data={taxCode:validTaxCode('788888800'),companyName:'Synthetic Cycle Manufacturing',industry:'Sản xuất',establishedYear:2020,annualRevenue:0,charterCapital:500000000,representativeName:'Synthetic Representative',phone:'0900000000',address:'Synthetic address',loanPurpose:'Materials',loanType:'VAY_VON_LUU_DONG',proposedAmount:100000000,loanTermMonths:12,businessScope:'MANUFACTURING',revenuePeriod:year,representative:{mode:'LEGAL_REPRESENTATIVE'},submissionDeclaration:{accepted:true,version:'portal-enterprise-submission-v1'},hasExistingDebt:false,collateral:{mode:'NONE_REQUESTED'}};
   const {PDFDocument}=require('pdf-lib');
   async function pdf(text){const d=await PDFDocument.create(),p=d.addPage([200,200]);p.drawText(text);return Buffer.from(await d.save());}
   const bytes=await pdf('Synthetic first submission'),replacementBytes=await pdf('Synthetic corrected statement');
@@ -87,7 +88,7 @@ async function runChecks(h){
   expect(await call(`${ip(r)}/return-correction`,officer,returnBody),201,'return retry');check(r.status==='RETURNED','returned state');
   check((await cycle(r,portal)).submissions[0].returnItems.length===1,'public correction reasons');
   const status=expect(await call(`${rp(r)}/status`,portal),200,'tracking');check(status.status.code==='RETURNED','tracking returned');
-  expect(await call(rp(r),portal,{expectedRevision:r.revision,data:{...r.data,taxCode:'7999999999'}},'PUT'),409,'different enterprise denied');
+  expect(await call(rp(r),portal,{expectedRevision:r.revision,data:{...r.data,taxCode:validTaxCode('799999900')}},'PUT'),409,'different enterprise denied');
   const beforeAssign=r.revision;
   r=expect(await call(`${ip(r)}/assign`,manager,{officerId:other.user.id,expectedAssignedTo:officer.user.id,expectedRevision:r.revision,note:'Synthetic reassign'}),201,'reassign while returned');
   check(r.status==='RETURNED'&&r.revision>beforeAssign,'assignment preserves returned state');
@@ -127,7 +128,7 @@ async function runChecks(h){
   const portalHistory=await cycle({...r,status:'ACCEPTED'},portal);check(!JSON.stringify(portalHistory).includes('reviewerId'),'public history hides reviewer identity');
   // A separate editable draft is intentionally retained for browser checks in this same owned schema.
   h.browserFixture={portalEmail:portal.account.email,password,managerUsername:manager.user.username,officerUsername:officer.user.username,otherUsername:other.user.username,officerId:officer.user.id,portalToken:portal.token,officerToken:officer.token,managerToken:manager.token};
-  h.browserData={...data,taxCode:'7666666666'};
+  h.browserData={...data,taxCode:validTaxCode('766666600')};
   h.browserCoverage=coverage;h.browserPdf=bytes;h.browserReplacement=replacementBytes;
   return {pass:true,checks,schema:h.schema,loanId:loan.id};
 }

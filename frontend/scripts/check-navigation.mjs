@@ -152,3 +152,8 @@ test('a fresh sign-in drops any old deep link so the workspace opens on the dash
   const login = auth.slice(auth.indexOf('const login = async'), auth.indexOf('const selectRole'));
   assert.ok(login.indexOf("window.history.replaceState(null, '', '/')") > -1 && login.indexOf("replaceState(null, '', '/')") < login.indexOf('acceptUser(result.user)'));
 });
+
+test('E3: menu tài khoản không hiện mã nội bộ R6', async () => {
+  const navbar = await readFile(new URL('../src/components/Navbar.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(navbar, /\(R6\)/);
+});

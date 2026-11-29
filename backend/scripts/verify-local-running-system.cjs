@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 const { PrismaClient } = require('@prisma/client');
 const { PDFDocument } = require('pdf-lib');
 const { assertActiveBandResponse } = require('./rate-band-fixtures.cjs');
+const { validTaxCode } = require('./tax-code-fixtures.cjs');
 
 const BASE_URL = 'http://localhost:3000/api';
 const FRONTEND_URL = 'http://localhost:5173';
@@ -17,7 +18,8 @@ const prisma = new PrismaClient({ datasources: { db: { url: DB_URL } } });
 
 const STAFF_PASSWORD = '123456';
 const DN_PASSWORD = 'LocalTestDN123!';
-const SYNTHETIC_TAX = '9990000001';
+const SYNTHETIC_TAX = validTaxCode('999000000');
+const SYNTHETIC_TAX_REJECT = validTaxCode('999000001');
 const SYNTHETIC_DN_EMAIL = 'local_test_dn@example.test';
 // Lãi suất đề xuất và phê duyệt của hồ sơ thử; phải nằm trong khung hiệu lực của Vốn lưu động.
 const RATE = 8.5;
@@ -68,7 +70,7 @@ function expectStatus(res, expectedStatus, label) {
 }
 
 async function cleanupTestData() {
-  const testCompanies = await prisma.company.findMany({ where: { taxCode: { in: ['9990000001', '9990000002'] } }, select: { id: true } });
+  const testCompanies = await prisma.company.findMany({ where: { taxCode: { in: [SYNTHETIC_TAX, SYNTHETIC_TAX_REJECT] } }, select: { id: true } });
   const companyIds = testCompanies.map((c) => c.id);
   const testLoans = await prisma.loanApplication.findMany({
     where: { OR: [{ companyId: { in: companyIds } }, { applicationCode: { startsWith: 'SME-TEST-OVERDUE-' } }] },
@@ -446,6 +448,13 @@ async function main() {
 
   // M10: THAM_QUYEN requests clarification
   const thamQuyen = staffTokens['test_tham_quyen'];
+  const holdRes = await apiCall(`/appraisals/${loanId}/hold`, thamQuyen, {});
+  const hold = expectStatus(holdRes, [200, 201], 'THAM_QUYEN hold report');
+  assert.equal(hold.isMine, true);
+  assert.equal(hold.mode, 'HOLD');
+  const cbtdHold = await apiCall(`/appraisals/${loanId}/hold`, cbtd, {});
+  assert.equal(cbtdHold.status, 403);
+  markCheck('[M10a] DEC-15: Thẩm quyền mở hồ sơ thì giữ tạm; CBTD không giữ được hồ sơ Thẩm định (HTTP 403)');
   const viewReportRes = await apiCall(`/appraisals/${loanId}`, thamQuyen);
   const reportView = expectStatus(viewReportRes, 200, 'THAM_QUYEN view report');
 
@@ -456,6 +465,10 @@ async function main() {
   });
   expectStatus(clarifyRes, [200, 201], 'THAM_QUYEN request clarification');
   markCheck('[M10] Cán bộ Thẩm quyền yêu cầu làm rõ tờ trình v1 (Status: CLARIFICATION_REQUIRED)');
+  const claimed = expectStatus(await apiCall(`/appraisals/${loanId}`, thamQuyen), 200, 'THAM_QUYEN view claimed report');
+  assert.equal(claimed.reviewer?.mode, 'CLAIMED');
+  assert.equal(claimed.reviewer?.isMine, true);
+  markCheck('[M10b] DEC-15: yêu cầu làm rõ thì Thẩm quyền nhận hẳn hồ sơ');
 
   // M11: CBTD submits Appraisal Report v2 with clarification
   const reportContentV2 = {
@@ -505,7 +518,7 @@ async function main() {
   let rejReq = (await apiCall('/portal/requests', dnActor, {
     formVersion: 2,
     clientRequestId: randomUUID(),
-    data: { ...portalData, taxCode: '9990000002', companyName: '[LOCAL-TEST] Công ty Bị Từ Chối' },
+    data: { ...portalData, taxCode: SYNTHETIC_TAX_REJECT, companyName: '[LOCAL-TEST] Công ty Bị Từ Chối' },
   })).data;
   const rejReqId = rejReq.id;
 

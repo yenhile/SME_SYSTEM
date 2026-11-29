@@ -1,3 +1,4 @@
+const {validTaxCode}=require('./tax-code-fixtures.cjs');
 const {assignmentFixture}=require('./assignment-fixtures.cjs');
 /* Owns a random portal_v2_it_* schema. No public seed, migration or reset. */
 const assert=require('node:assert/strict');
@@ -73,7 +74,7 @@ async function runRolloutChecks(h){
   expect(await call(`/workflow/${id}/transition`,approver,{targetStage:'HOAN_TAT',targetStatus:'APPROVED',approvedAmount:100000000,interestRate:8,reportVersionId:report.versions[0].id}),201,'independent final approval');
   const decided=await db.appraisalReport.findUnique({where:{applicationId:id}});check(decided.status==='DECIDED'&&decided.decidedVersionId===report.versions[0].id,'decision binds exact report version');
   expect(await call(`${path}/draft`,other,mutate(report,{content}),'PUT'),403,'closed report cannot be edited');
-  const broad={...h.browserData,taxCode:'7333333333',proposedAmount:10000000001};
+  const broad={...h.browserData,taxCode:validTaxCode('733333300'),proposedAmount:10000000001};
   expect(await call('/loan-applications',officer,broad),400,'counter over-limit blocked');
   const exact=expect(await call('/loan-applications',officer,{...broad,proposedAmount:10000000000}),201,'exactly 10 billion accepted');
   check(exact.loan.businessPolicyVersion==='SME_BRANCH_20261031_V1','new counter loan has business policy');
@@ -86,7 +87,7 @@ async function runRolloutChecks(h){
     expect(await call(`/portal/requests/${overLimit.id}/submit`,portal,{expectedRevision:overLimit.revision,documentIds:[]}),400,'direct Portal submit cannot bypass branch limit');
     check((await db.portalRequest.findUnique({where:{id:overLimit.id}})).status==='DRAFT','over-limit draft is not a credit rejection');
     for(const [index,scope] of ['TRADING','SERVICES'].entries()){
-      const data={...h.browserData,taxCode:`722222222${index}`,companyName:`Synthetic ${scope}`,industry:scope==='TRADING'?'Thương mại':'Dịch vụ',businessScope:scope,...(scope==='SERVICES'?{serviceProofMode:'ACCEPTANCE_INVOICE'}:{})};
+      const data={...h.browserData,taxCode:validTaxCode(`72222220${index}0`),companyName:`Synthetic ${scope}`,industry:scope==='TRADING'?'Thương mại':'Dịch vụ',businessScope:scope,...(scope==='SERVICES'?{serviceProofMode:'ACCEPTANCE_INVOICE'}:{})};
       let r=expect(await call('/portal/requests',portal,{formVersion:2,clientRequestId:randomUUID(),data}),201,'create expanded request');
       const {getPolicyForScope}=require('../dist/modules/portal/portal.approved-policy');
       const policy=getPolicyForScope(scope);const requirements=policy.requirements.filter(i=>i.stage==='SUBMIT'&&(!i.condition||i.condition.field==='serviceProofMode'&&i.condition.equals===data.serviceProofMode));
@@ -116,7 +117,7 @@ async function runRolloutChecks(h){
       h.expandedFixtures??=[];h.expandedFixtures.push({id:r.id,reference:r.reference,scope,loanId:accepted.loanId});
     }
     // A pending intake must prevent disabling its officer, including before Loan creation.
-    let draft=expect(await call('/portal/requests',portal,{formVersion:2,clientRequestId:randomUUID(),data:{...h.browserData,taxCode:'7111111111'}}),201,'draft for account transition');
+    let draft=expect(await call('/portal/requests',portal,{formVersion:2,clientRequestId:randomUUID(),data:{...h.browserData,taxCode:validTaxCode('711111100')}}),201,'draft for account transition');
     await db.portalRequest.update({where:{id:draft.id},data:{status:'ASSIGNED',assignedTo:otherUser.id}});
     expect(await call(`/users/${otherUser.id}`,admin,{isActive:false},'PUT'),400,'cannot lock officer with work');
     const cbtdRole=await db.role.findUnique({where:{code:'CBTD'}});
@@ -133,7 +134,7 @@ async function runRolloutChecks(h){
   const legacy=await db.loanApplication.create({data:{applicationCode:'SYNTHETIC-LEGACY-'+randomUUID(),companyId:loan.companyId,loanPurpose:'Legacy fixture',loanType:'VAY_VON_LUU_DONG',proposedAmount:20000000000,loanTermMonths:12,assignedTo:f.officerId,currentStage:'THAM_DINH',currentStatus:'PENDING_APPRAISAL'}});
   expect(await call('/workflow/'+legacy.id+'/transition',approver,{targetStage:'HOAN_TAT',targetStatus:'APPROVED',approvedAmount:20000000000,interestRate:8}),400,'legacy over-limit cannot be approved at the branch');
   expect(await call('/workflow/'+legacy.id+'/transition',approver,{targetStage:'HOAN_TAT',targetStatus:'REJECTED',rejectionReasonCode:'TC02',rejectionNote:'Legacy over-limit fixture'}),201,'legacy decision does not require fabricated report');
-  const raceLoan=expect(await call('/loan-applications',officer,{...h.browserData,taxCode:'7000000001',proposedAmount:100000000}),201,'create decision race fixture');
+  const raceLoan=expect(await call('/loan-applications',officer,{...h.browserData,taxCode:validTaxCode('700000100'),proposedAmount:100000000}),201,'create decision race fixture');
   const racePath=`/appraisals/${raceLoan.loan.id}`;
   const proof=new FormData();proof.append('file',new Blob([h.browserPdf],{type:'application/pdf'}),'decision-race.pdf');proof.append('documentType','PHAP_LY');
   expect(await call(`/documents/${raceLoan.loan.id}`,officer,proof),201,'race fixture evidence');
@@ -152,7 +153,7 @@ async function runRolloutChecks(h){
     const revised=expect(await call(`/appraisals/${raceLoan.loan.id}/submit`,officer,mutate(finalRace)),201,'clarified race report resubmitted');
     raceReport=revised;
   } else {
-    const rejectedLoan=expect(await call('/loan-applications',officer,{...h.browserData,taxCode:'7000000001',proposedAmount:100000000}),201,'create rejection fixture');
+    const rejectedLoan=expect(await call('/loan-applications',officer,{...h.browserData,taxCode:validTaxCode('700000100'),proposedAmount:100000000}),201,'create rejection fixture');
     raceLoan.loan=rejectedLoan.loan;
     const form=new FormData();form.append('file',new Blob([h.browserPdf],{type:'application/pdf'}),'rejection.pdf');form.append('documentType','PHAP_LY');
     expect(await call(`/documents/${raceLoan.loan.id}`,officer,form),201,'rejection evidence');

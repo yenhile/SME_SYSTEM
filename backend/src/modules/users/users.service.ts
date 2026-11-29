@@ -6,7 +6,7 @@ import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 
 import { lockOfficer } from '../workflow/loan-policy';
 import { accountChangeEntries, recordAdminActions } from '../../admin-audit';
-import { assertAppraiserMinimum, assertNoRoleConflict, isCountedAppraiser } from './account-rules';
+import { assertAppraiserMinimum, assertManagerMinimum, assertNoRoleConflict, isCountedAppraiser, isCountedManager } from './account-rules';
 
 /** Việc còn trên tay một cán bộ: còn việc thì không được khóa hay bỏ vai trò CBTD. Danh sách tài khoản đếm theo cùng điều kiện. */
 const OPEN_LOAN_WHERE = { completedAt: null };
@@ -166,6 +166,9 @@ export class UsersService {
       assertNoRoleConflict(nextRoles, currentRoles);
       if (isCountedAppraiser(current.isActive, currentRoles) && !isCountedAppraiser(profile.isActive ?? current.isActive, nextRoles)) {
         await assertAppraiserMinimum(tx, id);
+      }
+      if (isCountedManager(current.isActive, currentRoles) && !isCountedManager(profile.isActive ?? current.isActive, nextRoles)) {
+        await assertManagerMinimum(tx, id);
       }
       const losesCbtd = profile.isActive === false || (roles && !roles.includes(RoleCode.CBTD));
       if (losesCbtd) {
