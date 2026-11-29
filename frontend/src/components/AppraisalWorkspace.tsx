@@ -54,6 +54,8 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
   const [config, setConfig] = useState<PortalFormConfig | null>(null);
   const [configError, setConfigError] = useState('');
   const [loadError, setLoadError] = useState<ReturnType<typeof loadErrorMessage> | null>(null);
+  const [reloadError, setReloadError] = useState('');
+  const shown = useRef(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
@@ -71,6 +73,8 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
       setLoan(detail);
       setReport(nextReport ?? null);
       setLoadError(null);
+      setReloadError('');
+      shown.current = true;
       onResolved(detail.applicationCode);
       if (detail.portalRequest) {
         try {
@@ -79,13 +83,18 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
         } catch (err) { if (current === request.current) setConfigError((err as Error).message); }
       }
     } catch (err) {
-      if (current === request.current) { setLoan(null); setLoadError(loadErrorMessage(err)); }
+      if (current !== request.current) return;
+      const failure = loadErrorMessage(err);
+      // Hồ sơ đang hiện thì giữ nguyên trang và nội dung đang nhập; chỉ lần mở đầu hoặc mất quyền mới thay cả trang.
+      if (shown.current && failure.retry) setReloadError(`Không tải lại được hồ sơ: ${failure.detail}`);
+      else { setLoan(null); setLoadError(failure); }
     }
   }, [reference, onResolved]);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    setLoan(null); setReport(null); setLoadError(null); setNotice(''); setActionError('');
+    shown.current = false;
+    setLoan(null); setReport(null); setLoadError(null); setReloadError(''); setNotice(''); setActionError('');
     void load();
     return () => { request.current++; };
   }, [load]);
@@ -180,6 +189,10 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
     </header>
 
     <SuccessToast message={notice} onClose={() => setNotice('')} />
+    {reloadError && <div role="alert" className="aw-reload-error">
+      <span>{reloadError}</span>
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void load()}>Thử lại</button>
+    </div>}
 
     <div className="aw-layout">
       <div className="aw-main">

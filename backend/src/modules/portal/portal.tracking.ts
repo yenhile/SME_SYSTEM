@@ -10,6 +10,8 @@ export const PUBLIC_REJECTION_REASONS: Record<string, string> = {
   TC05: 'Quá hạn thời gian bổ sung chứng từ',
 };
 export const GENERIC_REJECTION = 'Hồ sơ không được chấp thuận';
+/** Chỉ thao tác Quản lý đóng hồ sơ quá hạn bổ sung được ghi mã này; Thẩm quyền không dùng khi từ chối. */
+export const OVERDUE_CLOSE_REASON_CODE = 'TC05';
 
 export const PUBLIC_REJECTION_CODES = ['TC01', 'TC02', 'TC03', 'TC04', 'TC05'] as const;
 export type PublicRejectionReasonCode = (typeof PUBLIC_REJECTION_CODES)[number];

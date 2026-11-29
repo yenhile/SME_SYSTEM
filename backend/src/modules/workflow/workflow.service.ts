@@ -12,7 +12,7 @@ import { assertBranchAmount } from './loan-policy';
 import { assertReportDecision, decisionRateReason, digest, isValidRate, proposedRateOf } from '../appraisal/appraisal.logic';
 import { randomUUID } from 'node:crypto';
 import { assertRateInBand, bandView, findActiveBand, type RateBandView } from '../rate-bands/rate-band.logic';
-import { GENERIC_REJECTION, isPublicRejectionReasonCode, PUBLIC_REJECTION_REASONS } from '../portal/portal.tracking';
+import { GENERIC_REJECTION, isPublicRejectionReasonCode, OVERDUE_CLOSE_REASON_CODE, PUBLIC_REJECTION_REASONS } from '../portal/portal.tracking';
 import { PortalMailer } from '../portal/portal.mailer';
 import { Prisma } from '@prisma/client';
 
@@ -68,6 +68,7 @@ export class WorkflowService {
         if (!loan.isDocumentComplete || loan.currentStatus !== LoanStatus.CHECKED) throw new BadRequestException('Cần xác nhận đầy đủ chứng từ trước khi chuyển thẩm định.');
       } else if (dto.targetStage === StageCode.HOAN_TAT && dto.targetStatus === LoanStatus.REJECTED) {
         if (!isPublicRejectionReasonCode(dto.rejectionReasonCode)) throw new BadRequestException('Mã lý do từ chối không hợp lệ. Phải thuộc danh mục chuẩn TC01-TC05.');
+        if (dto.rejectionReasonCode === OVERDUE_CLOSE_REASON_CODE) throw new BadRequestException('TC05 chỉ dùng khi Quản lý đóng hồ sơ quá hạn bổ sung. Thẩm quyền từ chối bằng TC01–TC04.');
         if (!dto.rejectionNote?.trim()) throw new BadRequestException('Cần mã và lý do từ chối.');
       } else if (dto.targetStage === StageCode.HOAN_TAT && dto.targetStatus === LoanStatus.APPROVED) {
         if (amount > 10000000000) throw new BadRequestException('Khoản vay vượt hạn mức chi nhánh (tối đa 10 tỷ), không thể phê duyệt.');
@@ -180,7 +181,7 @@ export class WorkflowService {
       } });
       await obsoleteCoordination(tx,{applicationId},'LOAN_COMPLETED');
       return tx.loanApplication.update({ where: { id: applicationId }, data: {
-        currentStage: StageCode.HOAN_TAT, currentStatus: LoanStatus.CLOSED_TIMEOUT, completedAt: now, rejectionReasonCode: 'TC05', rejectionNote: reason, updatedAt: now,
+        currentStage: StageCode.HOAN_TAT, currentStatus: LoanStatus.CLOSED_TIMEOUT, completedAt: now, rejectionReasonCode: OVERDUE_CLOSE_REASON_CODE, rejectionNote: reason, updatedAt: now,
       } });
     });
   }

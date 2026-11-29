@@ -77,7 +77,7 @@ const REPORT = {
   recommendation: 'Đề nghị cấp tín dụng theo hạn mức chính thức, kèm điều kiện giám sát dòng tiền (hồ sơ mô phỏng).',
   proposedConditions: 'Giải ngân theo tiến độ; báo cáo tài chính định kỳ hằng quý.',
 };
-const REJECT = [['TC01', 'Hồ sơ pháp lý chưa đáp ứng điều kiện vay'], ['TC02', 'Năng lực tài chính chưa đáp ứng'], ['TC03', 'Phương án sử dụng vốn chưa khả thi'], ['TC04', 'Tài sản bảo đảm chưa phù hợp'], ['TC05', 'Lịch sử tín dụng không đạt yêu cầu']];
+const REJECT = [['TC01', 'Hồ sơ pháp lý chưa đáp ứng điều kiện vay'], ['TC02', 'Năng lực tài chính chưa đáp ứng'], ['TC03', 'Phương án sử dụng vốn chưa khả thi'], ['TC04', 'Tài sản bảo đảm chưa phù hợp']];
 
 // ---------- dòng thời gian (giờ làm việc) ----------
 function planPauses(start, c, waits) {
@@ -267,7 +267,7 @@ async function main() {
     };
     if (closed) {
       await closeStage('TIEP_NHAN', tl.start, tl.tnExit, tl.pauses, users[cbtd]);
-      await db.supplementRequest.create({ data: { applicationId: loan.id, requestContent: 'Đề nghị doanh nghiệp bổ sung chứng từ còn thiếu', requestedBy: users[cbtd], requestedAt: tl.pauses[0].start, deadlineAt: new Date(tl.pauses[0].start.getTime() + 10 * 24 * H), status: 'PENDING' } });
+      await db.supplementRequest.create({ data: { applicationId: loan.id, requestContent: 'Đề nghị doanh nghiệp bổ sung chứng từ còn thiếu', requestedBy: users[cbtd], requestedAt: tl.pauses[0].start, deadlineAt: new Date(tl.pauses[0].start.getTime() + 10 * 24 * H), status: 'EXPIRED' } });
       await db.applicationStageHistory.create({ data: { applicationId: loan.id, stageId: stage.HOAN_TAT.id, enteredAt: tl.tnExit, exitedAt: tl.tnExit, actualDurationHours: 0, netWorkDurationHours: 0, slaStandardHours: SLA.HOAN_TAT, handledBy: users['nhung.nguyen'], ...base, notes: 'Đóng hồ sơ do quá hạn bổ sung: doanh nghiệp không bổ sung chứng từ sau 10 ngày (hồ sơ mô phỏng).' } });
     } else if (done) {
       await closeStage('TIEP_NHAN', tl.start, tl.tnExit, tl.pauses, users[cbtd]); await supplements(tl.pauses);

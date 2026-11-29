@@ -136,6 +136,11 @@ export const REJECTION_REASONS: Record<string, string> = {
   TC05: 'Quá hạn thời gian bổ sung chứng từ',
 };
 
+/** Lý do Thẩm quyền được chọn khi từ chối; TC05 chỉ sinh ra khi Quản lý đóng hồ sơ quá hạn bổ sung. */
+export const REJECTION_CHOICES: Record<string, string> = Object.fromEntries(
+  Object.entries(REJECTION_REASONS).filter(([code]) => code !== 'TC05'),
+);
+
 export interface AppraisalActions {
   canDecide: boolean;
   canApprove: boolean;

@@ -26,6 +26,21 @@ test('portal shows only opened items and public messages, locks sent/accepted it
   for (const status of ['SUBMITTED', 'ACCEPTED']) assert.doesNotMatch(render({ ...view, items: [{ ...view.items[0], status, message: 'Đã tiếp nhận' }] }, 'portal'), /type="file"/);
   assert.doesNotMatch(render({ ...view, items: [] }, 'portal'), /type="file"|Gửi tài liệu bổ sung/);
 });
+test('a request closed by the overdue rule reads as expired, not as still collecting', () => {
+  for (const mode of ['portal', 'staff']) {
+    const expired = render({ ...view, status: 'EXPIRED' }, mode);
+    assert.match(expired, /Đã hết hạn/);
+    assert.doesNotMatch(expired, /Đang bổ sung/);
+  }
+  assert.match(render(view, 'staff'), /Đang bổ sung/);
+  assert.match(render({ ...view, status: 'RESOLVED' }, 'staff'), /Đã hoàn tất/);
+  for (const status of ['PENDING', 'REPLACE_REQUIRED']) {
+    const item = render({ ...view, status: 'EXPIRED', items: [{ ...view.items[0], status }] }, 'portal');
+    assert.match(item, /Hết hạn nhận tài liệu/);
+    assert.doesNotMatch(item, /Chờ tài liệu|Cần thay thế/);
+  }
+  assert.match(render(view, 'portal'), /Chờ tài liệu/);
+});
 test('staff review is available only for submitted items and permitted role', () => {
   const sent = { ...view, items: [{ ...view.items[0], status: 'SUBMITTED' }] };
   assert.match(render(sent, 'staff'), /Chấp nhận mục/);

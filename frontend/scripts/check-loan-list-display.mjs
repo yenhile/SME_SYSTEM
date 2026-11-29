@@ -140,3 +140,15 @@ test('the coordination form asks the server which reasons the loan allows and sh
   assert.match(panel, /cap\.reasonCodes\.includes\(code\)/);
   assert.match(panel, /cap\.restriction/);
 });
+
+test('tiến trình chỉ đánh dấu công đoạn hồ sơ đã thực sự đi qua', async () => {
+  const h = stageCode => ({ stage: { stageCode } });
+  assert.deepEqual(display.stageSteps({ currentStage: 'HOAN_TAT', stageHistories: [h('TIEP_NHAN'), h('HOAN_TAT')] }), ['done', 'skipped', 'done']);
+  assert.deepEqual(display.stageSteps({ currentStage: 'HOAN_TAT', stageHistories: [h('TIEP_NHAN'), h('THAM_DINH'), h('HOAN_TAT')] }), ['done', 'done', 'done']);
+  assert.deepEqual(display.stageSteps({ currentStage: 'HOAN_TAT' }), ['done', 'done', 'done']);
+  assert.deepEqual(display.stageSteps({ currentStage: 'THAM_DINH', stageHistories: [h('TIEP_NHAN'), h('THAM_DINH')] }), ['done', 'active', 'pending']);
+  assert.deepEqual(display.stageSteps({ currentStage: 'TIEP_NHAN', stageHistories: [h('TIEP_NHAN')] }), ['active', 'pending', 'pending']);
+  for (const path of ['../src/components/LoanDetailModal.tsx', '../src/components/CaseStageProgress.tsx']) {
+    assert.match(await readFile(new URL(path, import.meta.url), 'utf8'), /stageSteps\(/, path);
+  }
+});

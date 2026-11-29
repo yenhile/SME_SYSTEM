@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { approvalRateCheck, bandText, moneyText, rateInBand, rateText, REJECTION_REASONS, type AppraisalActions, type RateBandView } from '../appraisalWorkspace';
+import { approvalRateCheck, bandText, moneyText, rateInBand, rateText, REJECTION_CHOICES, type AppraisalActions, type RateBandView } from '../appraisalWorkspace';
 
 type DecisionAction = 'approve' | 'reject' | 'clarify';
 
@@ -78,7 +78,7 @@ export function AppraisalDecisionPanel({ actions, limit, busy, error, clarifyBlo
       <label>Lý do từ chối
         <select required value={reasonCode} onChange={event => setReasonCode(event.target.value)}>
           <option value="">Chọn lý do</option>
-          {Object.entries(REJECTION_REASONS).map(([code, label]) => <option key={code} value={code}>{code} - {label}</option>)}
+          {Object.entries(REJECTION_CHOICES).map(([code, label]) => <option key={code} value={code}>{code} - {label}</option>)}
         </select>
       </label>
       <label>Giải trình
