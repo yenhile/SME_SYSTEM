@@ -176,6 +176,9 @@ model LoanApplication {
   completedAt         DateTime?   @map("completed_at")
   businessPolicyVersion String?   @map("business_policy_version")
   intakeOfficerId     String?     @map("intake_officer_id")
+  reviewerId          String?     @map("reviewer_id")
+  reviewHoldBy        String?     @map("review_hold_by")
+  reviewHoldUntil     DateTime?   @map("review_hold_until")
 
   // Quan hệ
   company            Company                   @relation(fields: [companyId], references: [id])
@@ -190,6 +193,7 @@ model LoanApplication {
   internalNotifications InternalNotification[]
   appraisalReport    AppraisalReport?
 
+  @@index([reviewerId])
   @@map("loan_applications")
 }
 

@@ -32,4 +32,12 @@ export class AppraisalController {
   submit(@Param('applicationId') id:string,@Body() body:any,@CurrentUser() user:LoanActor) {return this.service.mutate(id,'SUBMITTED',body,user);}
   @Post(':applicationId/clarify') @Roles(RoleCode.THAM_QUYEN)
   clarify(@Param('applicationId') id:string,@Body() body:any,@CurrentUser() user:LoanActor) {return this.service.mutate(id,'CLARIFICATION_REQUESTED',body,user);}
+  @Post(':applicationId/hold') @Roles(RoleCode.THAM_QUYEN)
+  hold(@Param('applicationId') id:string,@CurrentUser() user:LoanActor) {return this.service.hold(id,user);}
+  @Post(':applicationId/release') @Roles(RoleCode.THAM_QUYEN)
+  release(@Param('applicationId') id:string,@Body() body:any,@CurrentUser() user:LoanActor) {return this.service.release(id,body?.scope,user);}
+  @Get(':applicationId/reviewer-candidates') @Roles(RoleCode.QUAN_LY,RoleCode.ADMIN)
+  reviewerCandidates(@Param('applicationId') id:string,@CurrentUser() user:LoanActor) {return this.service.reviewerCandidates(id,user);}
+  @Post(':applicationId/transfer-reviewer') @Roles(RoleCode.QUAN_LY)
+  transferReviewer(@Param('applicationId') id:string,@Body() body:any,@CurrentUser() user:LoanActor) {return this.service.transferReviewer(id,body,user);}
 }

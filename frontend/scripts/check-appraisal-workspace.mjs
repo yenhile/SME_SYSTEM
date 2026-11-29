@@ -285,3 +285,14 @@ test('giải trình dài trong kết quả quyết định được ngắt dòng
   const result = await readFile(new URL('../src/components/DecisionResult.tsx', import.meta.url), 'utf8');
   assert.match(result, /overflowWrap: 'anywhere'/);
 });
+
+test('hồ sơ Thẩm quyền khác đang giữ hoặc đã nhận thì khóa mọi thao tác kèm lý do; chính mình giữ thì không khóa', () => {
+  const open = { canDecide: true, canApprove: true, canClarify: true, versionId: 'v1', blockReason: null };
+  const held = workspace.withReviewerBlock(open, { holderId: 'a', holderName: 'Lê Hà', mode: 'HOLD', holdUntil: null, isMine: false });
+  assert.equal(held.canDecide, false); assert.equal(held.canClarify, false);
+  assert.match(held.blockReason, /Thẩm quyền Lê Hà đang xử lý hồ sơ này.*30 phút/);
+  const claimed = workspace.withReviewerBlock(open, { holderId: 'a', holderName: 'Lê Hà', mode: 'CLAIMED', holdUntil: null, isMine: false });
+  assert.match(claimed.blockReason, /đã nhận hồ sơ này/);
+  assert.deepEqual(workspace.withReviewerBlock(open, { holderId: 'me', holderName: 'Tôi', mode: 'CLAIMED', holdUntil: null, isMine: true }), open);
+  assert.deepEqual(workspace.withReviewerBlock(open, null), open);
+});

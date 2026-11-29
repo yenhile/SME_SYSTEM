@@ -270,7 +270,7 @@ export class LoanApplicationsService {
     const candidates = await this.prisma.loanApplication.findMany({
       where: { ...this.listWhere(user, { ...query, stage: StageCode.THAM_DINH, status: undefined }), completedAt: null },
       select: {
-        id: true, currentStage: true, currentStatus: true, completedAt: true, createdAt: true, assignedTo: true, intakeOfficerId: true, businessPolicyVersion: true,
+        id: true, currentStage: true, currentStatus: true, completedAt: true, createdAt: true, assignedTo: true, intakeOfficerId: true, reviewerId: true, businessPolicyVersion: true,
         companyId: true, companySnapshot: true, proposedAmount: true, officialAmount: true, loanPurpose: true, loanType: true, loanTermMonths: true,
         stageHistories: RANK_STAGE,
         supplementRequests: { where: { status: 'PENDING' }, select: { id: true } },

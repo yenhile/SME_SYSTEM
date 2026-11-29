@@ -10,6 +10,7 @@ import { waitingOn } from '../supplements/portal-supplement';
 import { computeStageClosing, loadPauseIntervals, resolveStageSla } from './sla/sla-policy';
 import { assertBranchAmount } from './loan-policy';
 import { assertReportDecision, decisionRateReason, digest, isValidRate, proposedRateOf } from '../appraisal/appraisal.logic';
+import { assertReviewerTurn } from '../appraisal/reviewer.logic';
 import { randomUUID } from 'node:crypto';
 import { assertRateInBand, bandView, findActiveBand, type RateBandView } from '../rate-bands/rate-band.logic';
 import { GENERIC_REJECTION, isPublicRejectionReasonCode, OVERDUE_CLOSE_REASON_CODE, PUBLIC_REJECTION_REASONS } from '../portal/portal.tracking';
@@ -62,6 +63,7 @@ export class WorkflowService {
           decidedReport = await assertReportDecision(tx,loan,user,dto.reportVersionId);
         }
       }
+      if (!fromReception) await assertReviewerTurn(tx, loan, user, clock);
       const amount = Number(loan.officialAmount || loan.proposedAmount);
       if (fromReception) {
         if (dto.targetStage !== StageCode.THAM_DINH || dto.targetStatus !== LoanStatus.PENDING_APPRAISAL) throw new BadRequestException('Tiếp nhận chỉ được chuyển sang Thẩm định.');
@@ -108,6 +110,7 @@ export class WorkflowService {
       return tx.loanApplication.update({ where: { id: applicationId }, data: {
         currentStage: dto.targetStage, currentStatus: dto.targetStatus,
         completedAt: terminal ? now : null,
+        ...(terminal && !fromReception ? { reviewerId: user.id, reviewHoldBy: null, reviewHoldUntil: null } : {}),
         ...(dto.targetStatus === LoanStatus.APPROVED ? { approvedAmount: dto.approvedAmount, interestRate: dto.interestRate } : {}),
         ...(dto.targetStatus === LoanStatus.REJECTED ? { rejectionReasonCode: dto.rejectionReasonCode, rejectionNote: dto.rejectionNote } : {}),
       } });
