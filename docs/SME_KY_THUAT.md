@@ -104,6 +104,8 @@ Không dùng startup khác một cách máy móc: `start-local.ps1`/`run-local-d
 | [round2-assignment-coordination.sql](../backend/prisma/round2-assignment-coordination.sql) | Đề nghị điều phối, liên kết history/notices, FK/index/CHECK |
 | [admin-audit-log.sql](../backend/prisma/admin-audit-log.sql) | Nhật ký thao tác quản trị chỉ thêm: bảng, CHECK mã thao tác, 3 index, trigger chặn UPDATE/DELETE/TRUNCATE; chạy lại an toàn. Áp trước khi chạy backend có nhật ký |
 | [document-codes.sql](../backend/prisma/document-codes.sql) | Hai PostgreSQL sequence sinh `DN-1`/`SME-1`; giữ mã cũ, tiếp nối số ngắn đã có, chạy lại không reset |
+| [appraisal-reviewer.sql](../backend/prisma/appraisal-reviewer.sql) | Người giữ/nhận hồ sơ Thẩm định (DEC-15): 3 cột, 2 khóa ngoại, 1 index trên `loan_applications` |
+| [cloud-sync-20261129.sql](../backend/prisma/cloud-sync-20261129.sql) | Đưa Supabase (bản khôi phục 16/11 + `portal-intake-close.sql`) lên schema local 29/11: kiểm tiên quyết, thêm phần DEC-15, kiểm sau áp; một transaction, chạy lại an toàn, không chạm dữ liệu |
 | [renumber-document-codes.sql](../backend/prisma/renumber-document-codes.sql) | Chuyển mã cũ sang định dạng ngắn theo quyền riêng của PO; chỉ đổi hai cột mã, giữ mã ngắn đã cấp và trả bảng đối chiếu |
 
 Danh sách là nguồn tra cứu, không phải lệnh áp tất cả SQL lên bất kỳ DB nào. Trước áp dụng cần xác định target, đối chiếu schema hiện có, backup và khôi phục thử, kiểm SQL lặp/schema diff/dữ liệu cũ, regenerate client/build tương ứng rồi smoke có cleanup. Không reset/seed DB dùng chung hoặc drop cột để quay về UI cũ.
