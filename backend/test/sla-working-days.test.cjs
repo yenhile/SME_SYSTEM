@@ -190,7 +190,7 @@ test('asking to clarify the report keeps the clock running and stays in Tháº©m Ä
   const updates=[];
   const tx={
     $queryRaw:async()=>[],
-    loanApplication:{findUnique:async()=>({id:'loan1',businessPolicyVersion:BRANCH_POLICY,currentStage:'THAM_DINH',assignedTo:'cbtd',intakeOfficerId:'cbtd',completedAt:null})},
+    loanApplication:{findUnique:async()=>({id:'loan1',businessPolicyVersion:BRANCH_POLICY,currentStage:'THAM_DINH',assignedTo:'cbtd',intakeOfficerId:'cbtd',completedAt:null}),update:async()=>({})},
     assignmentChangeRequest:{findFirst:async()=>null,findMany:async()=>[]},
     appraisalReport:{findUnique:async()=>report,update:async({data})=>{updates.push(data);return report;}},
     appraisalReportEvent:{findUnique:async()=>null,findFirst:async()=>null,create:async({data})=>data},

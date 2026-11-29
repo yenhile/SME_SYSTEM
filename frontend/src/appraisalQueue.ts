@@ -2,7 +2,7 @@ import { dateTimeText } from './slaDisplay';
 import type { LoanApplication, RoleCode } from './types';
 
 export type QueueGroup = 'DECIDE' | 'CBTD' | 'ENTERPRISE' | 'OTHER_REVIEWER';
-export type QueueReason = 'SUBMITTED' | 'LEGACY' | 'CLARIFICATION' | 'EVIDENCE_CHANGED' | 'NO_REPORT' | 'CONFLICT' | 'SUPPLEMENT' | 'NOT_INDEPENDENT';
+export type QueueReason = 'SUBMITTED' | 'LEGACY' | 'CLARIFICATION' | 'EVIDENCE_CHANGED' | 'NO_REPORT' | 'CONFLICT' | 'SUPPLEMENT' | 'NOT_INDEPENDENT' | 'TAKEN_BY_OTHER';
 export type QueueCounts = Record<QueueGroup, number>;
 
 const ALWAYS_SHOWN: ReadonlyArray<readonly [QueueGroup, string]> = [['DECIDE', 'Chờ quyết định'], ['CBTD', 'Chờ CBTD'], ['ENTERPRISE', 'Chờ doanh nghiệp']];
@@ -28,6 +28,7 @@ const REASON_LABELS: Record<QueueReason, string> = {
   CONFLICT: 'Chờ Quản lý giải quyết xung đột lợi ích',
   SUPPLEMENT: 'Chờ bổ sung chứng từ',
   NOT_INDEPENDENT: 'Bạn đã tham gia hồ sơ này',
+  TAKEN_BY_OTHER: 'Thẩm quyền khác đã nhận hồ sơ này',
 };
 export const queueReasonLabel = (reason?: QueueReason | null) => (reason ? REASON_LABELS[reason] ?? '' : '');
 

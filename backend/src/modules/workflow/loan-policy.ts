@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {assertNoCoordinationConflict} from '../assignments/assignment-coordination';
+import { assertReviewerTurn } from '../appraisal/reviewer.logic';
 
 export const BRANCH_POLICY = 'SME_BRANCH_20261031_V1';
 export const BRANCH_LIMIT = 10_000_000_000;
@@ -21,6 +22,7 @@ export async function assertLoanWrite(tx:any,loan: any, actor: LoanActor, recept
   if (actor.activeRole === 'CBTD' && loan.assignedTo !== actor.id) throw new ForbiddenException('Bạn chỉ được truy cập hồ sơ được phân công.');
   const expected = loan.currentStage === 'TIEP_NHAN' ? 'CBTD' : 'THAM_QUYEN';
   if (actor.activeRole !== expected || (receptionOnly && loan.currentStage !== 'TIEP_NHAN')) throw new ForbiddenException('Vai trò đang dùng không được xử lý công đoạn này.');
+  if (expected === 'THAM_QUYEN') await assertReviewerTurn(tx, loan, actor, new Date());
   await assertNoCoordinationConflict(tx,{applicationId:loan.id},actor.id);
 }
 /** Shared with disabling an officer: a concurrent assignment must wait and reread the account. */

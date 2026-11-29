@@ -14,7 +14,7 @@ const C='CBTD',T='THAM_QUYEN',Q='QUAN_LY',A='ADMIN';
 // 06/11/2026: getMyWarnings (CBTD chỉ xem cảnh báo dự báo trễ SLA của hồ sơ mình phụ trách, chỉ đọc) theo yêu cầu của người phụ trách; PO cần xác nhận khi duyệt gói.
 const EXPECTED={
   AssignmentChangeRequestsController:{capabilities:[C,Q,A],list:[C,Q,A],detail:[C,Q,A],create:[C],approve:[Q],reject:[Q],cancel:[C]},
-  AppraisalController:{view:[C,T,Q,A],save:[C],submit:[C],clarify:[T]},
+  AppraisalController:{view:[C,T,Q,A],save:[C],submit:[C],clarify:[T],hold:[T],release:[T],reviewerCandidates:[Q,A],transferReviewer:[Q]},
   AdminController:{dashboard:[A],stages:[A],updateStage:[A],roles:[A],slaOverview:[A],auditLogs:[A],rateBands:[A],createRateBand:[A]},
   AssignmentsController:{getOfficerWorkloads:[Q,A],getAssignmentHistory:[Q,A],reassign:[Q]},
   CompaniesController:{checkTaxCode:[C,T,Q,A],findAll:[C,T,Q,A],upsert:[C]},

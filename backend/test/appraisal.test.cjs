@@ -52,6 +52,7 @@ function mockAppraisalFixture(initialReport = null) {
     },
     loanApplication: {
       findUnique: async ({ where }) => (where.id === state.loan.id ? state.loan : null),
+      update: async ({ data }) => Object.assign(state.loan, data),
     },
     company: {
       findUnique: async ({ where }) => ({ id: where.id, companyName: 'Công ty Test', taxCode: '0101234567' }),

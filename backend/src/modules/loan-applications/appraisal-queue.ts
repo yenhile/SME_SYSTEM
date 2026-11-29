@@ -3,7 +3,7 @@ import { RoleCode } from '@prisma/client';
 
 export const QUEUE_GROUPS = ['DECIDE', 'CBTD', 'ENTERPRISE', 'OTHER_REVIEWER'] as const;
 export type QueueGroup = (typeof QUEUE_GROUPS)[number];
-export type QueueReason = 'SUBMITTED' | 'LEGACY' | 'CLARIFICATION' | 'EVIDENCE_CHANGED' | 'NO_REPORT' | 'CONFLICT' | 'SUPPLEMENT' | 'NOT_INDEPENDENT';
+export type QueueReason = 'SUBMITTED' | 'LEGACY' | 'CLARIFICATION' | 'EVIDENCE_CHANGED' | 'NO_REPORT' | 'CONFLICT' | 'SUPPLEMENT' | 'NOT_INDEPENDENT' | 'TAKEN_BY_OTHER';
 
 export interface QueueActor { id: string; activeRole?: string }
 
@@ -12,6 +12,7 @@ export interface QueueFacts {
   businessPolicyVersion: string | null;
   assignedTo: string | null;
   intakeOfficerId: string | null;
+  reviewerId?: string | null;
   supplementRequests: unknown[];
   coordinationRequests: unknown[];
   appraisalReport: { status: string; versions: { evidenceHash: string }[]; events: unknown[] } | null;
@@ -34,6 +35,7 @@ export function classifyQueueRow(row: QueueFacts, evidenceChanged: boolean, acto
   if (row.currentStatus === 'SUPPLEMENT_REQUIRED' || row.supplementRequests.length) return { group: 'ENTERPRISE', reason: 'SUPPLEMENT' };
   if (row.coordinationRequests.length) return { group: 'CBTD', reason: 'CONFLICT' };
   if (!isIndependent(row, actor)) return { group: 'OTHER_REVIEWER', reason: 'NOT_INDEPENDENT' };
+  if (actor.activeRole === RoleCode.THAM_QUYEN && row.reviewerId && row.reviewerId !== actor.id) return { group: 'OTHER_REVIEWER', reason: 'TAKEN_BY_OTHER' };
   if (!row.businessPolicyVersion) return { group: 'DECIDE', reason: 'LEGACY' };
   const report = row.appraisalReport;
   if (report?.status === 'CLARIFICATION_REQUIRED') return { group: 'CBTD', reason: 'CLARIFICATION' };

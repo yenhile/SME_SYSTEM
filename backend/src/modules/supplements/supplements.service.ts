@@ -9,6 +9,7 @@ import { LoanStatus, SupplementStatus, StageCode } from '@prisma/client';
 import { SLA_POLICY_PA1, closeStagePause, openStagePause } from '../workflow/sla/sla-policy';
 
 import { assertLoanWrite } from '../workflow/loan-policy';
+import { claimReview } from '../appraisal/reviewer.logic';
 
 @Injectable()
 export class SupplementsService {
@@ -87,6 +88,7 @@ export class SupplementsService {
         updatedAt: now,
       },
     });
+    if (loan.currentStage === StageCode.THAM_DINH) await claimReview(tx, loan, { id: userId });
 
     // 3. TẠM DỪNG SLA: Lưu pausedAt vào bản ghi công đoạn đang diễn ra
     const activeStage = await tx.applicationStageHistory.findFirst({

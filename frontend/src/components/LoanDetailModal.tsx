@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { alertDisplay, predictedAtText, predictionHeadline, predictionLabel, slaPolicyLabel, slaStateLabel, slaSummaryText, stageDurationText, stageStandardText } from '../slaDisplay';
 import { PortalIntakeDetails } from './PortalIntakeDetails';
 import { SupplementPanel } from './SupplementPanel';
+import { ReviewerTransferPanel } from './ReviewerTransferPanel';
 import { SupplementDeadlineBadge } from './SupplementDeadlineBadge';
 import { CloseOverdueForm } from './CloseOverdueForm';
 import { canCloseOverdue } from './closeOverdue';
@@ -475,6 +476,7 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
               {loan.makerCheckerRestrictions?.closeOverdueBlockReason || 'Bạn không đủ điều kiện độc lập để đóng hồ sơ quá hạn (Maker-Checker).'}
             </p>
           )}
+          {['QUAN_LY', 'ADMIN'].includes(activeRole || '') && loan.currentStage === 'THAM_DINH' && !terminal && loan.businessPolicyVersion && <ReviewerTransferPanel key={'reviewer:'+loan.id} loanId={loan.id} canTransfer={activeRole === 'QUAN_LY'} onChanged={() => { void fetchDetail(); onRefresh(); }} />}
           <AssignmentChangeRequestPanel key={'coordination:'+loan.id} subject={{type:'LOAN',id:loan.id,assignmentVersion:loan.assignmentVersion,ownerId:loan.assignedTo,closed:terminal}} onChanged={async()=>{await fetchDetail();onRefresh();}}/>
           {!!loan.assignments?.length&&<details className="coordination-history portal-card"><summary>Lịch sử bàn giao hồ sơ ({loan.assignments.length})</summary><p>CBTD hiện tại: {loan.assignedUser?.fullName||loan.assignedUser?.username||'Chưa phân công'}</p><ol>{loan.assignments.map(entry=><li key={entry.id}><strong>{entry.fromUser?.fullName||'Chưa phân công'} → {entry.toUser?.fullName||entry.toUser.username}</strong><p>{new Date(entry.reassignedAt).toLocaleString('vi-VN')} · Quản lý: {entry.manager?.fullName||entry.manager.username}</p><p>Lý do: {entry.reason}</p></li>)}</ol></details>}
           {loan.portalRequest?.formVersion === 2 && <details className="portal-intake portal-card"><summary>Đề nghị gốc từ cổng doanh nghiệp · {loan.portalRequest.reference}</summary>{portalConfigError && <p className="portal-error" role="alert">Không tải được danh mục tài liệu: {portalConfigError}</p>}<PortalIntakeDetails request={loan.portalRequest} config={portalConfig} busy={actionLoading} /></details>}

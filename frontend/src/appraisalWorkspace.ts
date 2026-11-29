@@ -30,6 +30,24 @@ export interface AppraisalReportView {
   decidedVersionId?: string | null;
   evidenceChanged?: boolean;
   makerChecker?: { canClarify: boolean; clarifyBlockReason: string | null };
+  reviewer?: ReviewerView | null;
+}
+
+/** Ai đang giữ tạm (mở hồ sơ, tự trả sau 30 phút không thao tác) hoặc đã nhận hồ sơ ở Thẩm định. */
+export interface ReviewerView { holderId: string | null; holderName: string | null; mode: 'HOLD' | 'CLAIMED' | null; holdUntil: string | null; isMine: boolean }
+
+export function reviewerBlockText(reviewer: ReviewerView | null | undefined): string | null {
+  if (!reviewer?.holderId || reviewer.isMine) return null;
+  const name = reviewer.holderName ?? 'khác';
+  return reviewer.mode === 'CLAIMED'
+    ? `Thẩm quyền ${name} đã nhận hồ sơ này. Bạn chỉ được xem.`
+    : `Thẩm quyền ${name} đang xử lý hồ sơ này. Bạn chỉ được xem; hồ sơ trở về hàng chờ khi người đó rời đi hoặc không thao tác 30 phút.`;
+}
+
+/** Hồ sơ đang có Thẩm quyền khác giữ thì mọi thao tác quyết định đều khóa, kèm lý do. */
+export function withReviewerBlock(actions: AppraisalActions, reviewer: ReviewerView | null | undefined): AppraisalActions {
+  const reason = reviewerBlockText(reviewer);
+  return reason ? { ...actions, canDecide: false, canApprove: false, canClarify: false, blockReason: reason } : actions;
 }
 
 export const REPORT_SECTIONS: ReadonlyArray<readonly [string, string]> = [

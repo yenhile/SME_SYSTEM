@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { appraisalActions, debtToEquityText, isLoanUuid, loanTypeLabel, moneyText, proposedRateBasis, type AppraisalReportView } from '../appraisalWorkspace';
+import { appraisalActions, reviewerBlockText, withReviewerBlock, type ReviewerView, debtToEquityText, isLoanUuid, loanTypeLabel, moneyText, proposedRateBasis, type AppraisalReportView } from '../appraisalWorkspace';
 import { predictionLabel, slaDeadlineCell, slaStateLabel, predictionHeadline } from '../slaDisplay';
 import type { PortalFormConfig } from '../portal/model';
 import type { LoanApplication } from '../types';
@@ -55,6 +55,7 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
   const [configError, setConfigError] = useState('');
   const [loadError, setLoadError] = useState<ReturnType<typeof loadErrorMessage> | null>(null);
   const [reloadError, setReloadError] = useState('');
+  const [reviewer, setReviewer] = useState<ReviewerView | null>(null);
   const shown = useRef(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -99,6 +100,29 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
     return () => { request.current++; };
   }, [load]);
 
+  const holdable = Boolean(loan) && !lookup && activeRole === 'THAM_QUYEN' && loan?.currentStage === 'THAM_DINH' && !loan?.completedAt;
+  const loanId = loan?.id;
+  useEffect(() => {
+    if (!holdable || !loanId) { setReviewer(null); return; }
+    let active = true;
+    let lastHold = 0;
+    const hold = () => {
+      lastHold = Date.now();
+      api.post<ReviewerView>(`/appraisals/${loanId}/hold`, {}).then(value => { if (active) setReviewer(value); }).catch(err => { if (active) setReloadError(`Không giữ được hồ sơ để thẩm định: ${(err as Error).message}`); });
+    };
+    // Còn thao tác trên trang thì gia hạn giữ tạm, tối đa mỗi 5 phút một lần.
+    const onActivity = () => { if (Date.now() - lastHold > 5 * 60 * 1000) hold(); };
+    hold();
+    const events = ['pointerdown', 'keydown', 'scroll'] as const;
+    events.forEach(name => window.addEventListener(name, onActivity, { passive: true }));
+    return () => {
+      active = false;
+      events.forEach(name => window.removeEventListener(name, onActivity));
+      // Rời trang thì trả giữ tạm; gửi lỗi thì hồ sơ vẫn tự trở về hàng chờ sau 30 phút.
+      void api.post(`/appraisals/${loanId}/release`, { scope: 'HOLD' }).catch(() => undefined);
+    };
+  }, [holdable, loanId]);
+
   if (loadError) return <div className="aw-page">
     <button type="button" className="btn btn-secondary aw-back" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" /> Danh sách</button>
     <section className="card aw-card aw-state" role="alert">
@@ -114,12 +138,24 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
     <div className="aw-layout"><div className="aw-skeleton aw-skeleton-main" /><div className="aw-skeleton aw-skeleton-side" /></div>
   </div>;
 
-  const actions = appraisalActions(loan, report, activeRole);
+  const currentReviewer = reviewer ?? report?.reviewer ?? null;
+  const reviewerBlock = lookup ? null : reviewerBlockText(currentReviewer);
+  const actions = withReviewerBlock(appraisalActions(loan, report, activeRole), lookup ? null : currentReviewer);
+  const claimedByMe = !lookup && currentReviewer?.isMine && currentReviewer.mode === 'CLAIMED';
+  const returnToQueue = async () => {
+    setBusy(true); setActionError('');
+    try {
+      setReviewer(await api.post<ReviewerView>(`/appraisals/${loan.id}/release`, { scope: 'CLAIM' }));
+      setNotice('Đã trả hồ sơ về hàng chờ thẩm định.');
+      await load(); onChanged();
+    } catch (err) { setActionError((err as Error).message); }
+    finally { setBusy(false); }
+  };
   const limit = Number(loan.officialAmount || loan.proposedAmount);
   const rateBasis = proposedRateBasis(report);
   const finished = Boolean(loan.completedAt) || loan.currentStage === 'HOAN_TAT';
   const writeBlocked = Boolean(loan.coordinationRestrictions?.writeBlocked);
-  const canEdit = !lookup && activeRole === 'THAM_QUYEN' && loan.currentStage === 'THAM_DINH' && !finished && !writeBlocked;
+  const canEdit = !lookup && activeRole === 'THAM_QUYEN' && loan.currentStage === 'THAM_DINH' && !finished && !writeBlocked && !reviewerBlock;
   const canPredict = !finished && !lookup && ['THAM_QUYEN', 'QUAN_LY'].includes(activeRole ?? '');
   const deadline = slaDeadlineCell(finished ? null : loan.slaSummary);
   const prediction = loan.delayPredictions?.[0];
@@ -192,6 +228,12 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
     {reloadError && <div role="alert" className="aw-reload-error">
       <span>{reloadError}</span>
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void load()}>Thử lại</button>
+    </div>}
+
+    {!finished && reviewerBlock && <p role="status" className="aw-alert aw-alert-warning aw-reviewer-note">{reviewerBlock}</p>}
+    {!finished && claimedByMe && <div className="aw-alert aw-reviewer-note aw-reviewer-mine">
+      <span>Bạn đã nhận hồ sơ này; Thẩm quyền khác chỉ xem cho tới khi có quyết định.</span>
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void returnToQueue()}>Trả lại hàng chờ</button>
     </div>}
 
     <div className="aw-layout">
