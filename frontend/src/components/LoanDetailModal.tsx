@@ -2,7 +2,7 @@ import { AppraisalPanel } from './AppraisalPanel';
 import { DecisionResult } from './DecisionResult';
 import { documentFormat, documentTypeName, officialAmountError } from './loanInputRules';
 import { documentTypeLabel } from '../appraisalWorkspace';
-import { loanStatusView, stageLabel } from '../loanListDisplay';
+import { loanStatusView, stageLabel, stageSteps } from '../loanListDisplay';
 import {AssignmentChangeRequestPanel} from './AssignmentChangeRequestPanel';
 import React, { useState, useEffect, useMemo } from 'react';
 import { api } from '../api/client';
@@ -402,6 +402,7 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
     return 3;
   };
   const currentStepIdx = getStepIndex(loan.currentStage);
+  const appraisalSkipped = stageSteps(loan)[1] === 'skipped';
 
   return (
     <div className="modal-overlay">
@@ -487,17 +488,17 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
               </div>
             </div>
 
-            <div className={`progress-step-line ${currentStepIdx > 1 ? 'completed' : ''}`} />
+            <div className={`progress-step-line ${currentStepIdx > 1 && !appraisalSkipped ? 'completed' : ''}`} />
 
-            <div className={`progress-step ${currentStepIdx >= 2 ? (currentStepIdx === 2 ? 'active' : 'completed') : ''}`}>
-              <div className="progress-step-circle">{currentStepIdx > 2 ? '✓' : '2'}</div>
+            <div className={`progress-step ${appraisalSkipped ? '' : currentStepIdx >= 2 ? (currentStepIdx === 2 ? 'active' : 'completed') : ''}`}>
+              <div className="progress-step-circle">{appraisalSkipped ? '–' : currentStepIdx > 2 ? '✓' : '2'}</div>
               <div className="progress-step-text">
                 <h4>Thẩm định</h4>
-                <p>SLA: {stageSla('THAM_DINH')}</p>
+                <p>{appraisalSkipped ? 'Không qua công đoạn này' : `SLA: ${stageSla('THAM_DINH')}`}</p>
               </div>
             </div>
 
-            <div className={`progress-step-line ${currentStepIdx > 2 ? 'completed' : ''}`} />
+            <div className={`progress-step-line ${currentStepIdx > 2 && !appraisalSkipped ? 'completed' : ''}`} />
 
             <div className={`progress-step ${currentStepIdx === 3 ? 'completed' : ''}`}>
               <div className="progress-step-circle">{currentStepIdx === 3 ? '✓' : '3'}</div>
@@ -824,7 +825,7 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
           {showRejectForm && (
             <div style={{ background: 'var(--badge-red-bg)', padding: '16px', borderRadius: 8, border: '1px solid var(--badge-red-border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
               <h4 style={{ color: 'var(--badge-red-text)', fontSize: '14px', fontWeight: 600 }}>
-                Từ chối Khoản vay (Danh mục TC01 - TC05)
+                Từ chối Khoản vay (Danh mục TC01 - TC04)
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 }}>
                 <div>
@@ -838,7 +839,6 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
                     <option value="TC02">TC02 - Năng lực tài chính không đảm bảo</option>
                     <option value="TC03">TC03 - Phương án kinh doanh không khả thi</option>
                     <option value="TC04">TC04 - Tài sản bảo đảm không đủ điều kiện</option>
-                    <option value="TC05">TC05 - Quá hạn thời gian bổ sung chứng từ</option>
                   </select>
                 </div>
                 <div>
@@ -1234,7 +1234,7 @@ export const LoanDetailModal: React.FC<LoanDetailModalProps> = ({
                   title={isMakerCheckerDecisionBlocked ? loan.makerCheckerRestrictions?.decisionBlockReason || undefined : undefined}
                   className="btn btn-danger"
                 >
-                  Từ chối (TC01 - TC05)
+                  Từ chối (TC01 - TC04)
                 </button>
                 {!isExceedBranchLimit && (
                   <button

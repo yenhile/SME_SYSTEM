@@ -264,3 +264,24 @@ test('LS-2: lãi suất phê duyệt phải trong khung đang hiệu lực', () 
   assert.equal(workspace.rateInBand(13, band), false);
   assert.equal(workspace.rateInBand(7, band), true);
 });
+
+test('Thẩm quyền chỉ chọn TC01–TC04 khi từ chối; TC05 vẫn hiển thị được cho hồ sơ đóng quá hạn', async () => {
+  assert.deepEqual(Object.keys(workspace.REJECTION_CHOICES), ['TC01', 'TC02', 'TC03', 'TC04']);
+  assert.equal(workspace.REJECTION_REASONS.TC05, 'Quá hạn thời gian bổ sung chứng từ');
+  const panel = await readFile(new URL('../src/components/AppraisalDecisionPanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /Object\.entries\(REJECTION_CHOICES\)/);
+  assert.doesNotMatch(panel, /Object\.entries\(REJECTION_REASONS\)/);
+  const modal = await readFile(new URL('../src/components/LoanDetailModal.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(modal, /<option value="TC05">/);
+});
+
+test('tải lại lỗi khi hồ sơ đang hiện thì giữ trang và báo lỗi tại chỗ', async () => {
+  const page = await readFile(new URL('../src/components/AppraisalWorkspace.tsx', import.meta.url), 'utf8');
+  assert.match(page, /shown\.current && failure\.retry/);
+  assert.match(page, /role="alert" className="aw-reload-error"/);
+});
+
+test('giải trình dài trong kết quả quyết định được ngắt dòng', async () => {
+  const result = await readFile(new URL('../src/components/DecisionResult.tsx', import.meta.url), 'utf8');
+  assert.match(result, /overflowWrap: 'anywhere'/);
+});

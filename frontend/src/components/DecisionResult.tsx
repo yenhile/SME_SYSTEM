@@ -14,7 +14,7 @@ const dateText = (value?: string) => value ? new Date(value).toLocaleString('vi-
 const reasonText = (code?: string) => !code ? NOT_RECORDED : REJECTION_REASONS[code] ? `${code} - ${REJECTION_REASONS[code]}` : code;
 
 function Row({ label, value }: { label: string; value: string }) {
-  return <div><dt style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{label}</dt><dd style={{ margin: '2px 0 0', fontWeight: 600, whiteSpace: 'pre-wrap' }}>{value}</dd></div>;
+  return <div><dt style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{label}</dt><dd style={{ margin: '2px 0 0', fontWeight: 600, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{value}</dd></div>;
 }
 
 export function DecisionResult({ loan }: { loan: LoanApplication }) {

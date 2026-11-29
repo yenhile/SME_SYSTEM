@@ -9,7 +9,7 @@ export interface SupplementFile {
   version: number; supersedesId?: string; uploadedAt: string; submittedAt?: string;
 }
 export interface SupplementView {
-  id: string; applicationId: string; requestContent: string; status: 'PENDING' | 'RESOLVED';
+  id: string; applicationId: string; requestContent: string; status: 'PENDING' | 'RESOLVED' | 'EXPIRED';
   requestedAt: string; deadlineAt?: string; resolvedAt?: string; revision: number;
   items: SupplementItem[]; files: SupplementFile[];
   events: { type: string; at: string; itemId?: string; message?: string }[];

@@ -229,8 +229,21 @@ test('D6-01: Rejection requires valid code from TC01-TC05 catalog; invalid codes
     e => e.getStatus() === 400 && /lý do/i.test(e.message)
   );
 
-  // 4. Tất cả các mã hợp lệ trong TC01-TC05 đều chuyển trạng thái thành công
-  const validCodes = ['TC01', 'TC02', 'TC03', 'TC04', 'TC05'];
+  // 4. Thẩm quyền từ chối bằng TC01-TC04; TC05 chỉ dành cho Quản lý đóng hồ sơ quá hạn bổ sung
+  {
+    const { workflow, versionId, state } = createFixture();
+    await assert.rejects(
+      workflow.transitionStage(
+        'loan-1',
+        { targetStage: 'HOAN_TAT', targetStatus: 'REJECTED', reportVersionId: versionId, rejectionReasonCode: 'TC05', rejectionNote: 'Từ chối bằng mã quá hạn' },
+        approver
+      ),
+      e => e.getStatus() === 400 && /TC05/.test(e.message)
+    );
+    assert.equal(state.loan.currentStage, 'THAM_DINH');
+    assert.equal(state.loan.rejectionReasonCode, null);
+  }
+  const validCodes = ['TC01', 'TC02', 'TC03', 'TC04'];
   for (const validCode of validCodes) {
     const { workflow, versionId, state } = createFixture();
     const result = await workflow.transitionStage(

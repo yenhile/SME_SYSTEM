@@ -25,6 +25,17 @@ const STAGES: Record<string, { label: string; progress: number }> = {
 export const stageLabel = (stage: string) => STAGES[stage]?.label ?? stage;
 export const stageProgress = (stage: string) => STAGES[stage]?.progress ?? 0;
 
+export type StageStepState = 'done' | 'active' | 'pending' | 'skipped';
+const STEP_ORDER = ['TIEP_NHAN', 'THAM_DINH', 'HOAN_TAT'] as const;
+
+/** Hồ sơ đã kết thúc chỉ đánh dấu công đoạn có trong lịch sử; hồ sơ cũ không có lịch sử coi như đi đủ các công đoạn. */
+export function stageSteps(loan: Pick<LoanApplication, 'currentStage' | 'stageHistories'>): StageStepState[] {
+  const current = stageProgress(loan.currentStage);
+  if (current < STEP_ORDER.length) return STEP_ORDER.map((_, index) => index + 1 < current ? 'done' : index + 1 === current ? 'active' : 'pending');
+  const visited = new Set((loan.stageHistories ?? []).map(item => item.stage?.stageCode));
+  return STEP_ORDER.map(code => code === 'HOAN_TAT' || !visited.size || visited.has(code) ? 'done' : 'skipped');
+}
+
 export interface StatusDetail { text: string; tone: 'normal' | 'danger' | 'muted' }
 
 export function loanStatusDetail(loan: Pick<LoanApplication, 'currentStatus' | 'slaSummary' | 'approvedAmount' | 'interestRate' | 'rejectionReasonCode'>): StatusDetail {

@@ -2,7 +2,7 @@
 
 > **Người tiếp nhận đọc trước:** [Điểm bàn giao ngày 13/11/2026](#ban-giao-nguoi-tiep-nhan) (tình trạng hiện tại, việc đã làm, việc chờ chốt). Các vấn đề chờ chốt chỉ Yến Nhi được chốt và sửa.
 
-Cập nhật ngày 13/11/2026. Đây là **tài liệu nghiệp vụ duy nhất và toàn diện của hệ thống SME Loan Workflow**, phục vụ Product Owner (PO) và người tiếp nhận dự án nắm bắt đầy đủ luồng quy trình thực tế, trách nhiệm của 5 actor, chi tiết 7 nhóm chức năng, trạng thái triển khai kiểm chứng, và các hạng mục bàn giao tiếp theo.
+Cập nhật ngày 29/11/2026. Đây là **tài liệu nghiệp vụ duy nhất và toàn diện của hệ thống SME Loan Workflow**, phục vụ Product Owner (PO) và người tiếp nhận dự án nắm bắt đầy đủ luồng quy trình thực tế, trách nhiệm của 5 actor, chi tiết 7 nhóm chức năng, trạng thái triển khai kiểm chứng, và các hạng mục bàn giao tiếp theo.
 
 Cấu trúc code, cơ sở dữ liệu, quy trình CodeGraph và hướng dẫn vận hành kỹ thuật được lưu trữ tại [SME_KY_THUAT.md](SME_KY_THUAT.md). Quyết định trực tiếp của PO trong hội thoại có hiệu lực cao nhất.
 
@@ -67,7 +67,7 @@ flowchart TD
     O --> M
     M -->|"Đủ căn cứ quyết định"| P{"12. Quyết định tín dụng"}
     P -->|"Đồng ý"| Q["Phê duyệt: APPROVED (Số tiền <= officialAmount, Lãi suất 0-100%)"]
-    P -->|"Từ chối"| R["Từ chối: REJECTED (Mã chuẩn TC01-TC05 & Giải trình)"]
+    P -->|"Từ chối"| R["Từ chối: REJECTED (Mã chuẩn TC01-TC04 & Giải trình)"]
   end
 
   subgraph TERMINAL["KẾT THÚC & CÔNG KHAI KẾT QUẢ"]
@@ -145,7 +145,8 @@ classDiagram
     +Xem xét Tờ trình Bản 1, 2 (readOnly)
     +Yêu cầu làm rõ Tờ trình
     +Phê duyệt APPROVED (<= officialAmount)
-    +Từ chối REJECTED (TC01-TC05)
+    +Từ chối REJECTED (TC01-TC04)
+    +Yêu cầu bổ sung ở Thẩm định
     +Khóa bởi Maker-Checker D5-04
   }
   class QuanLyChiNhanh {
@@ -195,7 +196,7 @@ classDiagram
 
 ### 3. Cán bộ Thẩm quyền (THAM_QUYEN)
 * **Kênh truy cập:** Không gian làm việc Cán bộ Ngân hàng tại địa chỉ `http://localhost:5173/` với vai trò hoạt động `activeRole === 'THAM_QUYEN'`.
-* **Chức năng thực hiện:** Xem xét, thẩm tra hồ sơ vay và Tờ trình thẩm định tại công đoạn `THAM_DINH`; phát hành yêu cầu làm rõ Tờ trình gửi CBTD (`CLARIFICATION_REQUIRED`); thực hiện Phê duyệt khoản vay (`APPROVED`) kèm số tiền phê duyệt (`approvedAmount ≤ officialAmount`) và lãi suất; thực hiện Từ chối khoản vay (`REJECTED`) theo danh mục lý do chuẩn (TC01–TC05) kèm ghi chú giải trình chi tiết.
+* **Chức năng thực hiện:** Xem xét, thẩm tra hồ sơ vay và Tờ trình thẩm định tại công đoạn `THAM_DINH`; phát hành yêu cầu làm rõ Tờ trình gửi CBTD (`CLARIFICATION_REQUIRED`); thực hiện Phê duyệt khoản vay (`APPROVED`) kèm số tiền phê duyệt (`approvedAmount ≤ officialAmount`) và lãi suất; thực hiện Từ chối khoản vay (`REJECTED`) theo lý do chuẩn TC01–TC04 kèm ghi chú giải trình chi tiết (TC05 chỉ dành cho QLCN đóng quá hạn); khi thiếu căn cứ ở Thẩm định, yêu cầu doanh nghiệp bổ sung chứng từ và xác nhận đã nhận đủ, sau đó yêu cầu CBTD làm rõ và trình lại vì căn cứ đã đổi ([DEC-14](#quy-tac-tham-quyen-20261129)).
 * **Quan hệ công việc:** Tiếp nhận hồ sơ đã trình Tờ trình từ CBTD; phát hành yêu cầu làm rõ cho CBTD; đưa ra quyết định tín dụng cuối cùng để kết thúc hồ sơ.
 * **Nhận việc ([DEC-10](#quyet-dinh-po-va-ranh-gioi)):** Không được phân công; hồ sơ ở Thẩm định nằm trong hàng việc chung, mọi Thẩm quyền độc lập đều được thông báo và xử lý được, người thao tác hợp lệ trước là người quyết.
 * **Thời điểm được sửa / chỉ xem / bị chặn:**
@@ -523,7 +524,7 @@ Kiểm chứng: `frontend/scripts/check-coordination-ui.mjs` thêm 3 test (đỏ
 <a id="nhom-6"></a>
 ### Nhóm 6 — Quyết định và kết thúc
 
-* **a. Mục tiêu và phạm vi:** Quy định thẩm quyền độc lập phê duyệt cấp tín dụng hoặc từ chối khoản vay; chuẩn hóa danh mục lý do từ chối (TC01–TC05); khóa toàn diện hồ sơ khi kết thúc (Terminal State); bảo mật thông tin nội bộ trên Cổng Doanh nghiệp; và bảo đảm độc lập luồng đóng quá hạn của Quản lý chi nhánh.
+* **a. Mục tiêu và phạm vi:** Quy định thẩm quyền độc lập phê duyệt cấp tín dụng hoặc từ chối khoản vay; chuẩn hóa danh mục lý do từ chối (Thẩm quyền dùng TC01–TC04, TC05 chỉ cho đóng quá hạn); khóa toàn diện hồ sơ khi kết thúc (Terminal State); bảo mật thông tin nội bộ trên Cổng Doanh nghiệp; và bảo đảm độc lập luồng đóng quá hạn của Quản lý chi nhánh.
 * **b. Actor áp dụng:** Cán bộ Thẩm quyền (THAM_QUYEN), Doanh nghiệp, Quản lý chi nhánh (QUAN_LY).
 * **c. Điều kiện đầu vào:** Hồ sơ ở công đoạn `THAM_DINH`, Tờ trình tín dụng ở trạng thái `SUBMITTED`, không còn yêu cầu làm rõ hay bổ sung PENDING, Cán bộ Thẩm quyền độc lập 3 tầng theo định danh `user.id`.
 * **d. Luồng chính theo từng bước:**
@@ -535,7 +536,7 @@ Kiểm chứng: `frontend/scripts/check-coordination-ui.mjs` thêm 3 test (đỏ
      - Cập nhật hồ sơ: `currentStage = 'HOAN_TAT'`, `currentStatus = 'APPROVED'`, `completedAt = now`.
      - Đóng dòng lịch sử công đoạn (`exitedAt = now`, tính SLA closing), cập nhật Tờ trình sang `DECIDED`, chuyển toàn bộ đề nghị điều phối phân công PENDING sang `OBSOLETE`.
   3. *Trường hợp Từ chối (REJECTED):*
-     - Thẩm quyền mở form từ chối, chọn 1 trong 5 lý do chuẩn từ danh mục (TC01–TC05) và nhập ghi chú giải trình chi tiết.
+     - Thẩm quyền mở form từ chối, chọn 1 trong 4 lý do chuẩn (TC01–TC04) và nhập ghi chú giải trình chi tiết; gửi TC05 bị máy chủ từ chối (DEC-14).
      - Bấm "Xác nhận Từ chối".
      - Hệ thống kiểm tra: mã thuộc danh mục chuẩn, có ghi chú giải trình, kiểm tra Maker-Checker.
      - Cập nhật hồ sơ sang `HOAN_TAT / REJECTED`, đóng `stageHistory`, vô hiệu hóa điều phối chờ, chuyển Tờ trình sang `DECIDED`.
@@ -1031,7 +1032,7 @@ Khuyến nghị của Lead PO: **B kèm A**, chặn cứng ngoài khung (không 
 - Form phê duyệt chưa có ô điều kiện phê duyệt hoặc ghi chú; nếu nghiệp vụ cần thì là tính năng mới.
 - Thông báo cho CBTD khi Quản lý đóng hồ sơ quá hạn bổ sung chưa có, ngoài phạm vi lần này.
 
-**Chi tiết nhỏ chưa sửa:** Dashboard đếm cả hồ sơ ở Tiếp nhận; Thẩm quyền chọn được TC05. Giao diện không còn ô "Chỉ hồ sơ của tôi"; tham số `myOnly` chỉ còn ở API, frontend không dùng.
+**Chi tiết nhỏ:** Giao diện không còn ô "Chỉ hồ sơ của tôi"; tham số `myOnly` chỉ còn ở API, frontend không dùng.
 
 **Đã sửa ngày 12/11/2026:** nút "Điều phối cán bộ" ở Dashboard chỉ hiện với vai trò mở được trang Điều chuyển & phân công (QLCN, Admin); trước đó Thẩm quyền thấy nút và bấm thì bị đưa về trang Thẩm định. Code: `App.tsx` truyền `onGoToAssignments` theo `canOpenTab('assignments', activeRole)`. Kiểm chứng: viết test đỏ trước trong `check-navigation.mjs`; `test:navigation` 16/16, 5 gói hồi quy đọc `App.tsx` 41/41, build đạt, CodeGraph làm mới. Chưa xem trên trình duyệt bằng tài khoản Thẩm quyền.
 
@@ -1123,8 +1124,7 @@ Khuyến nghị của Lead PO: **B kèm A**, chặn cứng ngoài khung (không 
 **Backlog, chưa sửa:**
 
 - Rời trang chưa cảnh báo với nội dung đang gõ ở form bổ sung và đề nghị điều phối; phiên hết hạn cũng không giữ được nội dung chưa lưu.
-- Popup của Quản lý còn hai lỗi: tải chi tiết lỗi thì không hiện gì và không mở lại được; yêu cầu hết hạn hiện "Đang chờ bổ sung".
-- Trang của Thẩm quyền còn: tải lại lỗi mất cả trang; tệp bổ sung hiện mã thay vì tên; giải trình rất dài trong `DecisionResult` có thể tràn ngang.
+- Popup của Quản lý: tải chi tiết lỗi thì không hiện gì và không mở lại được.
 - Khổ điện thoại, menu chiếm khoảng 590px đầu trang trước khi tới nội dung, thuộc phần dùng chung.
 - `LoanDetailModal` còn nhánh CBTD và Thẩm quyền không còn được dùng tới.
 
@@ -1543,6 +1543,46 @@ Tiêu chí nghiệm thu R1: (1) Admin gán CBTD + Thẩm quyền cho một tài 
 - **Kiểm chứng:** test đỏ trước (backend `tham-quyen-decision` thêm ca R3; frontend `check-appraisal-workspace` đổi kỳ vọng), sau sửa: backend `npm test` 537/537, frontend `tsc -b`, `test:appraisal` 42/42, Vite build đạt; CodeGraph 253 file, 5.895 node.
 - **Chưa kiểm chứng trên trình duyệt:** không có backend/frontend local đang chạy; khởi động cần CSDL local, không tự chạy. Cần mở một hồ sơ đã trình lại sau làm rõ để xem dòng có tên.
 
+<a id="quy-tac-tham-quyen-20261129"></a>
+#### Quy tắc nhận và xử lý hồ sơ Thẩm định — PO chốt 29/11/2026 (DEC-14)
+
+**Đối chiếu source 29/11/2026:** quyết định, yêu cầu làm rõ và yêu cầu bổ sung đều khóa hồ sơ rồi kiểm tra lại trạng thái (`appraisal.service.ts` `mutate`, `workflow.service.ts` `transitionStage`, `supplements.service.ts` `createSupplementRequest`). Hai Thẩm quyền cùng thao tác thì thao tác hợp lệ đầu tiên được ghi nhận, thao tác sau bị từ chối kèm lý do; không tổ hợp nào sinh hai quyết định, quyết định trên bản cũ hoặc khi đang chờ bổ sung. Mở hoặc đọc hồ sơ không giữ hồ sơ.
+
+| A làm trước | B làm sau | Kết quả |
+|---|---|---|
+| Phê duyệt / từ chối | Bất kỳ thao tác ghi | B bị từ chối: hồ sơ đã kết thúc |
+| Yêu cầu làm rõ | Phê duyệt / từ chối | B bị từ chối: phải quyết trên bản đã trình, không còn yêu cầu làm rõ |
+| Yêu cầu làm rõ | Yêu cầu làm rõ | B bị từ chối: tờ trình đã thay đổi |
+| Yêu cầu làm rõ | Yêu cầu bổ sung | B thành công; CBTD chỉ trình lại được khi bổ sung xong |
+| Yêu cầu bổ sung | Phê duyệt / từ chối / yêu cầu bổ sung | B bị từ chối: hồ sơ đang chờ bổ sung |
+
+**PO chốt (theo khuyến nghị):**
+
+| Mã | Quyết định | Việc kéo theo |
+|---|---|---|
+| Q1 | Thẩm quyền chỉ từ chối bằng TC01–TC04; TC05 chỉ sinh từ thao tác QLCN đóng quá hạn bổ sung | Đã làm 29/11 (F1 bên dưới) |
+| Q2 | Giữ quyền Thẩm quyền yêu cầu bổ sung và xác nhận đã nhận đủ ở Thẩm định; đây là chức năng chính thức, không còn là "ngoài danh sách" (C9) | Đã ghi ở mục 2 vai trò Thẩm quyền. Luồng: Thẩm quyền yêu cầu bổ sung → doanh nghiệp gửi → căn cứ đổi → Thẩm quyền yêu cầu CBTD làm rõ và trình lại |
+| Q3 | Không thêm kiểm tra độc lập cho yêu cầu bổ sung (R1 làm trường hợp này gần như không xảy ra); vẫn cho yêu cầu bổ sung khi tờ trình đang chờ CBTD làm rõ | Không đổi code |
+| Q4 | Yêu cầu làm rõ chỉ báo CBTD phụ trách, không báo Thẩm quyền khác; hàng việc đã xếp hồ sơ sang nhóm "Chờ CBTD" | Không đổi code |
+| Q5 | Hồ sơ quá hạn ở Thẩm định không có nhắc hay leo thang tự động; QLCN theo dõi dashboard và đôn đốc ngoài hệ thống; cổng doanh nghiệp không hiện quá hạn (đã thử 29/11 trên local với DN-28/SME-13: trước và sau quá hạn đều "Đang thẩm định") | Không đổi code; nhắc tự động là hướng phát triển cùng nhóm "Nhận xử lý" của DEC-10 |
+| Q6 | Chấp nhận hai Thẩm quyền có thể cùng đọc một tờ trình (TQ-02) | Không đổi code |
+
+**Đánh giá hàng việc chung:** hợp lý trong phạm vi một chi nhánh, 2 Thẩm quyền cùng mức, với điều kiện R1 luôn giữ đủ 2 người độc lập. Lệch thông lệ ở trách nhiệm trước khi quyết (TQ-01) và tính liên tục sau làm rõ; điều kiện chuyển sang phân việc giữ như DEC-10.
+
+**Đã sửa ngày 29/11/2026 (chưa commit):**
+
+| Mã | Lỗi | Kết quả |
+|---|---|---|
+| F1 | Thẩm quyền từ chối được bằng TC05 | Form từ chối chỉ còn TC01–TC04 (`REJECTION_CHOICES`); máy chủ trả 400 khi từ chối bằng TC05, hồ sơ giữ nguyên; popup cũ bỏ lựa chọn TC05; `seed-demo` từ chối chỉ dùng TC01–TC04. Bảng 5 mã giữ để hiển thị hồ sơ đóng quá hạn |
+| F2 | Yêu cầu bổ sung hết hạn ghi "Đang bổ sung" | Thẻ ghi "Đã hết hạn"; mục chưa nộp hoặc chờ thay thế ghi "Hết hạn nhận tài liệu"; `seed-demo` cho hồ sơ đóng quá hạn có yêu cầu ở trạng thái hết hạn (dữ liệu local đổi sau `demo:refresh`) |
+| F3 | Tải lại lỗi mất cả trang Thẩm định | Hồ sơ đang hiện thì giữ trang và nội dung đang nhập, báo lỗi tại chỗ kèm "Thử lại"; màn lỗi toàn trang chỉ ở lần mở đầu hoặc khi mất quyền |
+| F4 | Giải trình dài tràn khung kết quả | Tự xuống dòng ở mọi vị trí |
+| F5 | Hồ sơ đóng ở Tiếp nhận vẫn hiện ✓ Thẩm định | Hồ sơ đã kết thúc chỉ đánh dấu công đoạn có trong lịch sử; công đoạn không đi qua ghi "Không qua công đoạn này" (popup QLCN và trang CBTD) |
+
+**Kiểm chứng:** test đỏ trước cho cả 5 lỗi; backend `npm test` 538/538, toàn bộ `test:*` frontend, `tsc -b`, Vite build đạt; CodeGraph làm mới. Trên local (dữ liệu "[MÔ PHỎNG]"): Thẩm quyền chỉ thấy 4 lý do, gửi thẳng TC05 bị 400; tắt backend rồi tải lại thì trang giữ nguyên; giải trình 400 ký tự không tràn; CBTD yêu cầu bổ sung DN-29 (SME-14) → lùi hạn → QLCN đóng quá hạn: hồ sơ TC05, thẻ "Đã hết hạn" và mục "Hết hạn nhận tài liệu" ở popup QLCN và cổng, cổng không còn ô tải tệp, tiến trình "– Thẩm định"; SME-12 (đã qua Thẩm định) vẫn đủ ✓. Chưa xem trên trình duyệt: thanh tiến trình ở trang CBTD.
+
+**Còn mở (chưa sửa):** tab "Đang thẩm định" ở danh sách cổng gom cả đề nghị còn ở Tiếp nhận (`frontend/src/portal/home.ts`); `seed-portal-flow.cjs` sinh mã số thuế sai chữ số kiểm tra, sửa cùng nhóm script C11. Dữ liệu thử `mo.phong.*` (DN-25..DN-31, SME-12..SME-14) còn trên DB local, dọn bằng `npm run cleanup:test -- --apply`; sao lưu trước khi ghi: `evidence/private-backups/local_sme_loan_pre_portal_overdue_20261129_101937.dump`.
+
 <a id="review-khung-lai-suat-20261117"></a>
 ### Review khung lãi suất và căn cứ ban hành — 17/11/2026 (Lead PO, chỉ đề xuất, chờ PO chốt)
 
@@ -1617,7 +1657,7 @@ Toàn bộ 7 nhóm chức năng đã được rà soát, đồng bộ và hoàn 
 | **Nhóm 3 — Kiểm tra & Tiếp nhận** | **ĐẠT** | **ĐẠT** (129 checks) | **ĐẠT** (21 checks) | **ĐẠT (Local)** | Trả sửa–gửi lại, đối soát Company, tiếp nhận tạo `LoanApplication` (`RECEIVED`), ảnh `round3-01`–`06` |
 | **Nhóm 4 — Chứng từ & Bổ sung** | **ĐẠT** | **ĐẠT** (134 checks) | **ĐẠT** (6 suites) | **ĐẠT (Local)** | Hạn mức 10 tỷ, bổ sung heads, tạm dừng/chạy SLA PA1, đóng quá hạn D4-04 độc lập |
 | **Nhóm 5 — Tờ trình & Làm rõ** | **ĐẠT** | **ĐẠT** (9 tests) | **ĐẠT** (3 suites) | **ĐẠT (Local)** | Tờ trình Bản 1–2, HTTP 204/null, căn cứ `evidenceHash`, UI khóa Maker-Checker D5-04 |
-| **Nhóm 6 — Quyết định & Kết thúc** | **ĐẠT** | **ĐẠT** (15 tests) | **ĐẠT** (4 suites) | **ĐẠT (Local)** | Phê duyệt/từ chối TC01–TC05, an toàn prototype keys, Terminal State, bảo mật Portal |
+| **Nhóm 6 — Quyết định & Kết thúc** | **ĐẠT** | **ĐẠT** (15 tests) | **ĐẠT** (4 suites) | **ĐẠT (Local)** | Phê duyệt/từ chối TC01–TC04 (TC05 chỉ đóng quá hạn, DEC-14), an toàn prototype keys, Terminal State, bảo mật Portal |
 | **Nhóm 7 — Quản trị & Phân quyền** | **ĐẠT** | **ĐẠT** (4 tests) | **ĐẠT** (16 suites) | **ĐẠT (Local)** | Role Switcher R6, đồng bộ 2 tab, phục hồi phiên an toàn, SLA không hồi tố, ảnh `r6-01`–`03` |
 
 > [!IMPORTANT]
@@ -1768,12 +1808,12 @@ Kịch bản kiểm chứng tự động `backend/scripts/verify-local-running-s
 | C1 | Khoản vay thuộc diện ưu tiên (trần NHNN 4%/năm) | Hệ thống chưa phân biệt khoản vay ưu tiên; khung hiện chỉ đúng cho khoản vay VND thông thường | Thêm khung ưu tiên riêng kèm quy tắc ai/khi nào/tiêu chí xác định hồ sơ ưu tiên (tính năng mới). Phương án A/B và câu hỏi C1-1..C1-6 ở [phương án C1–C3](#phuong-an-c1-c3-20261114) | [Review lãi suất](#review-lai-suat-tham-quyen) |
 | C2 | Hồ sơ đang ở Thẩm định có tờ trình cũ chưa có lãi suất đề xuất | Đọc DB ngày 14/11/2026: còn 4 hồ sơ demo `SME-20261012-8003`, `SME-20261015-8001`, `SME-20261030-8002` (chờ quyết định), `SME-20261103-8001` (đang làm rõ); không phê duyệt được cho tới khi CBTD trình lại. `SME-20261105-8002` đã trình lại và phê duyệt 6,5% lúc 10:15 ngày 13/11 | **PO chốt 15/11/2026 cách 1:** giữ nguyên dữ liệu `public` hiện tại (gồm hồ sơ thử LS-1/LS-2 và hồ sơ đã duyệt 6,5%); nếu cần minh họa phê duyệt, CBTD làm rõ và trình lại tay 1–2 hồ sơ kẹt trên giao diện. Chạy `demo:refresh` **một lần, vài ngày trước 23/12**, sao lưu `pg_dump` trước, để vừa đưa lãi suất về khung (`seed-demo` đã sửa ở C3) vừa làm mới đồng hồ SLA; sau đó chạy E2E (C11). Bộ hồ sơ demo không phải dữ liệu huấn luyện ML; `demo:refresh` không đụng mô hình/dataset | Như trên |
 | C3 | Script và dữ liệu demo chưa có khung lãi suất | **Đã code 15/11/2026 (PO duyệt C3-1..C3-5 ngày 15/11), chưa commit; không ghi DB `public`.** Module chung `backend/scripts/rate-band-fixtures.cjs` giữ số liệu và căn cứ Q3 ngày 13/11. C3-1/C3-2 `seed-demo.cjs`: loại vay chưa có khung đã tới ngày hiệu lực thì tạo khung mô phỏng (hiệu lực 0 giờ 13/11, kỳ hạn trống, `createdBy` = `seed-demo`, không ghi nhật ký quản trị); tờ trình mẫu có lãi suất đề xuất và hồ sơ đã duyệt có lãi suất trong khung theo loại vay, kỳ hạn, 2 chữ số thập phân; dãy `mulberry32(20261107)` giữ nguyên, lãi suất đề xuất dùng dãy riêng `mulberry32(20261113)`. C3-3 `verify-local-running-system.cjs` (đăng nhập `test_admin`, trước khi dọn dữ liệu thử, thêm 1 bước PASS nên tổng thành 39) và `seed-portal-flow.cjs` (đăng nhập `khoa.tran`): `GET /admin/interest-rate-bands` phải có khung Vốn lưu động chứa 8,5%/năm, thiếu thì dừng, không tự tạo. C3-4 `startIsolated` chèn 3 khung vào schema tạm với **ngày hiệu lực 01/01/2026** (khác 13/11 vì bộ PA1 dùng đồng hồ giả lập tháng 10/2026; số liệu, căn cứ giữ nguyên). **Bằng chứng 15/11:** test mới `test/rate-band-fixtures.test.cjs` đỏ trước khi code, xanh 4/4; backend `npm test` 502/502, `npm run build` đạt; frontend `test:rate-bands` 6/6, `test:appraisal` 42/42; `seed-demo` chạy hai lượt (lần 2 `--reset`) trên schema tạm rồi xóa: tạo đúng 3 khung, lần 2 không tạo thêm, `admin_audit_logs` 0 dòng, 148 lãi suất duyệt và 14 lãi suất đề xuất đều trong khung, lãi suất duyệt giống nhau giữa hai lượt; `check-pa1-evidence` qua bước phê duyệt (trước đó 400 thiếu khung). **Lỗi sequence (PO duyệt sửa 15/11):** `startIsolated` áp thêm `prisma/document-codes.sql` (chỉ tạo `portal_request_reference_seq`, `loan_application_code_seq`, chạy lại an toàn) sau các migration; `check-sme-rollout` đạt 136/136 (90 hồi quy cổng), schema tạm đã xóa. **Còn lỗi có từ trước, ngoài C3, chưa sửa:** `check-portal-v2-intake`: PO chốt 15/11 sửa script theo quyền hiện tại, đã sửa: QUAN_LY và ADMIN (chỉ xem) đọc được `/portal-intakes/:id`, Thẩm quyền nhận 403; script qua các bước phân quyền, PO duyệt tiếp 15/11 cho script theo luồng tờ trình, đã sửa: CBTD xác nhận hạn mức chính thức (nếu chưa có), lưu nháp và trình tờ trình (lãi suất đề xuất 8,5) — bước trình tự chuyển hồ sơ sang Thẩm định, bỏ lời gọi chuyển công đoạn thủ công; dự báo ML trả `LEGACY_SLA` vì schema tạm chưa kích hoạt PA1 — PO duyệt 15/11 kích hoạt PA1, đã sửa: phần kiểm tra của script (không phải `startIsolated`, để `check-sla-pa1` giữ kiểm tra cách tính cũ) ghi một mốc kích hoạt PA1 lịch `VN-20260101-20270131-v2` trong schema tạm nếu chưa có. **`check-portal-v2-intake` đạt 105/105, ML PASS; `check-sme-rollout` chạy lại đạt 136/136**, schema tạm đều tự xóa; `check-pa1-evidence` (PO duyệt sửa 15/11, đã sửa): dự báo và trình/làm rõ tờ trình chạy với đồng hồ cố định trong kỳ lịch giả lập 26/10–08/11/2026 (`atClock` trong `check-sla-pa1.cjs`, chỉ script, không đổi source) → **đạt 122/122** (118 PA1 + 4 làm rõ không dừng SLA), ghi đè `evidence/reviews/integration/pa1-acceptance.json` như mọi lần chạy. **`check-sme-rollout-browser.mjs` (chạy 15/11 trên schema tạm, Chrome headless, Vite 5174): dừng** ở bước bấm "Danh sách bảng" — nút đổi kiểu xem này đã bỏ khỏi giao diện từ commit 06/11/2026, kiểm thử giao diện lệch từ trước C3 (cùng nhãn còn trong `round2-coordination-checks.mjs`, `check-portal-mvp-supplements-browser.mjs`); PO duyệt cập nhật 15/11: đã bỏ bước bấm nút này ở 3 script (bảng hiển thị sẵn); chạy lại thì qua danh sách, mở được trang hồ sơ CBTD (tờ trình hiện khung 6,5–10,5%), rồi dừng ở "report panel" vì script còn điền tờ trình theo popup cũ `.appraisal-panel` trong khi CBTD dùng `OfficerReportEditor` từ 06/11, và bước phê duyệt chưa nhập lãi suất theo LS-1/LS-2 (13/11). Viết lại phần CBTD/Thẩm quyền của kiểm thử giao diện là việc lớn hơn; **PO chốt 15/11: không viết lại, kiểm tay trên giao diện** luồng CBTD lưu nháp/trình (có lãi suất đề xuất) → Thẩm quyền làm rõ → CBTD trình lại → Thẩm quyền phê duyệt có lãi suất trong khung, ghi bằng chứng vào mục 4; kiểm thử giao diện tự động giữ ở backlog. PO chốt thời điểm: kiểm tay **ngay sau `demo:refresh`** (cùng đợt C2/C11 trước 23/12), PO tự đăng nhập tài khoản CBTD/Thẩm quyền. **Chưa chạy:** `verify-local-running-system.cjs`, `seed-portal-flow.cjs` (ghi `public`, chạy sau `demo:refresh` theo C2) | C3 xong; tiếp theo C2 (`demo:refresh`) khi PO chốt | [Phương án C1–C3](#phuong-an-c1-c3-20261114) |
-| C4 | Quy tắc tài khoản | Admin kiêm vai trò nghiệp vụ, một người kiêm CBTD + Thẩm quyền, khóa Thẩm quyền/QLCN cuối cùng (AD-02, LH-05, LH-08) đều chưa chặn | Chặn kiêm nhiệm; tối thiểu 2 Thẩm quyền | [Liên hệ cá nhân](#lien-he-ca-nhan-20261112), DEC-12 |
+| C4 | Quy tắc tài khoản | Đã chặn kiêm CBTD + Thẩm quyền và giữ tối thiểu 2 Thẩm quyền độc lập (R1, 17/11). Còn chưa chặn: Admin kiêm vai trò nghiệp vụ, khóa QLCN cuối cùng (AD-02, LH-08) | Áp cùng cơ chế R1 cho hai trường hợp còn lại | [Liên hệ cá nhân](#lien-he-ca-nhan-20261112), DEC-12 |
 | C5 | Màn Liên hệ cá nhân | Khối "Danh mục vai trò (chỉ xem)"; UA-06 (sắp Hoạt động lên trước), UA-07 (tìm kiếm); LH-03, LH-04, LH-06, LH-07 | Thu gọn khối vai trò vào form; chưa làm tìm kiếm | Như trên |
 | C6 | Dashboard | Định nghĩa "Chờ tôi xử lý" của QLCN; Admin còn quyền GET route vận hành; ngoại lệ Admin ở dashboard cá nhân | Xem PENDING PO trong mục Dashboard | [Dashboard theo 4 actor](#dashboard-theo-actor-20261112) |
 | C7 | Khối "Vướng mắc nội bộ" ở tiếp nhận Portal | Vẫn còn và vẫn chặn Tiếp nhận khi có vướng mắc mở; không thuộc DEC-11 | Quyết định gỡ hay giữ theo [kế hoạch B](#ke-hoach-go-quan-ly-van-de) | Kế hoạch B |
 | C8 | Dữ liệu thử để lại trên DB local | 2 hồ sơ "Kiểm thử LS-1/LS-2" đã Hoàn tất; dòng nhật ký thử (không xóa được); SĐT `khoa.tran` là chuỗi rỗng | Giữ hay dựng lại dữ liệu demo | Các mục trên |
-| C9 | Backlog nhỏ còn từ 06/11 | Thẩm quyền còn yêu cầu bổ sung/xác nhận đủ/chạy lại dự báo ngoài danh sách chức năng; form phê duyệt chưa có ô điều kiện; CBTD chưa được báo khi QLCN đóng quá hạn; `LoanDetailModal` còn nhánh không dùng; chữ menu 3,63:1; menu khổ điện thoại dài | Xử lý sau buổi bảo vệ nếu không ảnh hưởng demo | [Review Thẩm quyền](#review-vai-tro-tham-quyen) |
+| C9 | Backlog nhỏ còn từ 06/11 | Form phê duyệt chưa có ô điều kiện; CBTD chưa được báo khi QLCN đóng quá hạn; `LoanDetailModal` còn nhánh không dùng; menu khổ điện thoại dài. (Yêu cầu bổ sung của Thẩm quyền là chức năng chính thức theo DEC-14; chữ menu mờ hết từ 21/11) | Xử lý sau buổi bảo vệ nếu không ảnh hưởng demo | [Review Thẩm quyền](#review-vai-tro-tham-quyen) |
 | C10 | Lịch SLA | Lịch v2 phủ tới 31/01/2027; hồ sơ vào Tiếp nhận sau 12/01/2027 không có hạn, từ 01/02/2027 hệ thống dừng | Đủ cho bảo vệ 23/12; không làm lịch 2027 | [Cấu hình SLA](#cau-hinh-sla) |
 | C11 | Kiểm thử toàn luồng chưa chạy lại | E2E 38/38 chạy lần cuối 10/11/2026; sau đó chưa chạy lại `verify-local-running-system.cjs`, `check-sme-rollout-browser.mjs`, `round2-coordination-checks.mjs`, `round3-intake-checks.mjs`; cổng doanh nghiệp chưa thử với hồ sơ có yêu cầu chỉnh sửa/bổ sung/kết quả; màn "Thẩm định & phê duyệt" còn bộ lọc kiểu cũ | Chạy lại E2E (sau C3) trước buổi bảo vệ; ghi kết quả vào [mục 4](#kiem-chung-local-e2e) | Mục 4 |
 | C12 | Ghi nhớ bảo trì | Danh sách ô bắt buộc của cổng nằm ở hai nơi: `portal.readiness.ts` (backend) và `REQUIRED_FOR_SUBMIT` (`frontend/src/portal/wizard.ts`); ngưỡng "sắp hết hạn" 8 giờ nằm ở `dashboard-operations.ts` và `operationsDashboard.ts` | Đổi quy tắc thì sửa cả hai nơi | — |
@@ -1877,3 +1917,4 @@ Toàn bộ quá trình phát triển và vận hành hệ thống SME Loan Workf
 | **DEC-11** (12/11/2026) | Bỏ mục menu "Quản lý vấn đề hồ sơ" (các loại vấn đề đã có luồng riêng: trả sửa, bổ sung, làm rõ, điều phối/xung đột lợi ích, đối soát Company). Làm "Lịch sử hoạt động" dạng nhật ký quản trị (AD-04/V6), chốt code trước 30/11/2026; chỉ Admin xem; ghi đúng 5 thao tác thành công qua giao diện quản trị: tạo tài khoản cán bộ, sửa họ tên/SĐT/chi nhánh, khóa/mở khóa, đổi vai trò, sửa định mức SLA công đoạn; mỗi dòng gồm người làm, thời điểm, loại thao tác, đối tượng, giá trị trước → sau; lọc theo người làm, loại, khoảng thời gian, có phân trang; nhật ký bắt đầu trống từ ngày triển khai. Không ghi đăng nhập, thao tác nghiệp vụ hồ sơ, tài khoản cổng doanh nghiệp, script vận hành ghi thẳng DB (`seed:demo`, `accounts:tidy`, `cleanup:test`, kích hoạt lịch SLA). Khối "Vướng mắc nội bộ" ở tiếp nhận Portal (kế hoạch B) không thuộc gói này. | Nhật ký chỉ thêm, ghi trong cùng transaction với thao tác; không có API sửa/xóa; không chứa mật khẩu, token, dữ liệu khách hàng; QLCN không xem; không đổi quy trình vay, quyền nghiệp vụ, SLA, ML. |
 | **DEC-12** (12/11/2026) | Dashboard theo actor: (1) giữ chính sách 11/11, Admin xem mọi màn nghiệp vụ ở chế độ chỉ xem, dashboard Admin mặc định chỉ hiện số tổng hợp, xem chi tiết qua các màn nghiệp vụ; (2) hệ thống một chi nhánh, không làm dữ liệu và biểu đồ so sánh nhiều chi nhánh; (3) "Sắp hết hạn SLA" là công đoạn đang mở tính theo giờ làm việc (PA1), chưa quá hạn, không chờ doanh nghiệp và còn không quá 8 giờ làm việc (1 ngày làm việc); hằng số trong code, Admin không chỉnh. Quy tắc tài khoản (Admin không kiêm vai trò nghiệp vụ, không kiêm CBTD + Thẩm quyền, tối thiểu 2 Thẩm quyền) chưa duyệt. | Ngưỡng chỉ là nhãn hiển thị và số đếm trên dashboard: không đổi cách tính giờ, tạm dừng, định mức SLA, mô hình hay ngưỡng ML 35%/60%; Sắp hết hạn, Trong hạn, Quá hạn, Tạm dừng loại trừ nhau; không đổi RBAC. |
 | **DEC-13** (12/11/2026) | Lãi suất phê duyệt: CBTD đề xuất lãi suất bắt buộc trong tờ trình; Thẩm quyền quyết trong khung sàn–trần theo loại vay do Admin nhập theo phiên bản (ngày hiệu lực, căn cứ ban hành), khác đề xuất phải ghi lý do; tờ trình chưa có lãi suất đề xuất thì không phê duyệt được (bổ sung 13/11/2026); bước 0,01; Portal không hiện lãi suất. Khung mô phỏng duyệt có điều kiện 13/11/2026: Vốn lưu động 6,50–10,50%, Đầu tư TSCĐ 7,50–12,00%, Thấu chi 8,00–13,00%, chỉ cho khoản vay VND thông thường. Chi tiết Q1–Q10 tại [review lãi suất](#review-lai-suat-tham-quyen). | Không dùng ML hay chấm điểm tín dụng cho lãi suất; ngoài khung chặn cứng, không có đường ngoại lệ; phiên bản khung không sửa, không hiệu lực lùi; không áp khung ngược cho hồ sơ đã quyết định; số liệu khung do PO cung cấp. |
+| **DEC-14** (29/11/2026) | Quy tắc Thẩm quyền tại Thẩm định, giữ hàng việc chung DEC-10: Thẩm quyền chỉ từ chối bằng TC01–TC04 (TC05 chỉ từ QLCN đóng quá hạn); Thẩm quyền được yêu cầu bổ sung và xác nhận đã nhận đủ, kể cả khi tờ trình đang chờ CBTD làm rõ, không thêm kiểm tra độc lập cho thao tác này; yêu cầu làm rõ chỉ báo CBTD phụ trách; không nhắc hay leo thang tự động khi quá hạn, cổng doanh nghiệp không hiện quá hạn; chấp nhận hai Thẩm quyền cùng đọc một tờ trình. Chi tiết tại [quy tắc Thẩm quyền](#quy-tac-tham-quyen-20261129). | Quyết định, làm rõ, bổ sung trên một hồ sơ luôn xử lý lần lượt, thao tác hợp lệ đầu tiên được ghi nhận; giữ R1 tối thiểu 2 Thẩm quyền độc lập; không đổi quy trình, SLA, ML. |
