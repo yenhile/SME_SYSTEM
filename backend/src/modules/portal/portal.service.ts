@@ -6,7 +6,7 @@ import { readStored, removeStored, uploadRoot, writeStored } from '../../common/
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Optional, Inject, Logger } from '@nestjs/common';
 import { PortalMailer } from './portal.mailer';
 import { PrismaService } from '../../prisma.service';
-import { nextDocumentCode } from '../../common/document-codes';
+import { nextDocumentCode, nextLoanCode } from '../../common/document-codes';
 import { Prisma, DocumentType, LoanStatus } from '@prisma/client';
 import { randomUUID, createHash } from 'node:crypto';
 import { basename } from 'node:path';
@@ -385,7 +385,7 @@ export class PortalService {
       if(!stage) throw new BadRequestException('Chưa cấu hình công đoạn Tiếp nhận.');
       const now=clock;
       const slaMode=await resolveStageSla(tx,now);
-      const loan=await tx.loanApplication.create({data:{applicationCode:await nextDocumentCode(tx,'SME'),companyId:company.id,companySnapshot:companySnapshot(company),businessPolicyVersion:BRANCH_POLICY,intakeOfficerId:userId,loanPurpose,loanType,proposedAmount,loanTermMonths,assignedTo:userId,currentStage:'TIEP_NHAN',currentStatus:'RECEIVED',stageHistories:{create:{stageId:stage.id,enteredAt:now,slaStandardHours:stage.standardSlaHours,...slaMode,handledBy:userId,notes:`Tiếp nhận yêu cầu doanh nghiệp ${r.reference}${financialReview}`}}}});
+      const loan=await tx.loanApplication.create({data:{applicationCode:await nextLoanCode(tx,now),companyId:company.id,companySnapshot:companySnapshot(company),businessPolicyVersion:BRANCH_POLICY,intakeOfficerId:userId,loanPurpose,loanType,proposedAmount,loanTermMonths,assignedTo:userId,currentStage:'TIEP_NHAN',currentStatus:'RECEIVED',stageHistories:{create:{stageId:stage.id,enteredAt:now,slaStandardHours:stage.standardSlaHours,...slaMode,handledBy:userId,notes:`Tiếp nhận yêu cầu doanh nghiệp ${r.reference}${financialReview}`}}}});
       await tx.document.createMany({data:r.documents.map(d=>({applicationId:loan.id,documentType:documentTypes[d.documentGroup],fileName:d.fileName,filePath:d.filePath,fileSize:d.fileSize,mimeType:d.mimeType,uploadedBy:userId,uploadedAt:d.uploadedAt,portalDocumentId:d.id}))});
       await obsoleteCoordination(tx,{portalRequestId:id},'PORTAL_ACCEPTED');
       const request=await tx.portalRequest.update({where:{id},data:{status:'ACCEPTED',acceptedAt:now,acceptedBy:userId,loanId:loan.id},include});

@@ -103,16 +103,17 @@ Không dùng startup khác một cách máy móc: `start-local.ps1`/`run-local-d
 | [round2-assignment-safety.sql](../backend/prisma/round2-assignment-safety.sql) | Version và idempotency phân công |
 | [round2-assignment-coordination.sql](../backend/prisma/round2-assignment-coordination.sql) | Đề nghị điều phối, liên kết history/notices, FK/index/CHECK |
 | [admin-audit-log.sql](../backend/prisma/admin-audit-log.sql) | Nhật ký thao tác quản trị chỉ thêm: bảng, CHECK mã thao tác, 3 index, trigger chặn UPDATE/DELETE/TRUNCATE; chạy lại an toàn. Áp trước khi chạy backend có nhật ký |
-| [document-codes.sql](../backend/prisma/document-codes.sql) | Hai PostgreSQL sequence sinh `DN-1`/`SME-1`; giữ mã cũ, tiếp nối số ngắn đã có, chạy lại không reset |
+| [document-codes.sql](../backend/prisma/document-codes.sql) | Hai PostgreSQL sequence; hiện chỉ bộ đếm `DN` còn dùng. Giữ mã cũ, chạy lại không reset |
 | [appraisal-reviewer.sql](../backend/prisma/appraisal-reviewer.sql) | Người giữ/nhận hồ sơ Thẩm định (DEC-15): 3 cột, 2 khóa ngoại, 1 index trên `loan_applications` |
 | [cloud-sync-20261129.sql](../backend/prisma/cloud-sync-20261129.sql) | Đưa Supabase (bản khôi phục 16/11 + `portal-intake-close.sql`) lên schema local 29/11: kiểm tiên quyết, thêm phần DEC-15, kiểm sau áp; một transaction, chạy lại an toàn, không chạm dữ liệu |
-| [renumber-document-codes.sql](../backend/prisma/renumber-document-codes.sql) | Chuyển mã cũ sang định dạng ngắn theo quyền riêng của PO; chỉ đổi hai cột mã, giữ mã ngắn đã cấp và trả bảng đối chiếu |
+| [renumber-document-codes.sql](../backend/prisma/renumber-document-codes.sql) | Chuyển mã cũ sang định dạng ngắn theo quyền riêng của PO; chỉ đổi hai cột mã, giữ mã ngắn đã cấp và trả bảng đối chiếu. Không dùng nữa cho mã hồ sơ vay (07/12/2026) |
+| [dated-loan-codes.sql](../backend/prisma/dated-loan-codes.sql) | Đổi mã `SME-n` sang `SME-<ngày>-<số từ 8001>` và mã nhắc trong thông báo; chạy lại không đổi thêm |
 
 Danh sách là nguồn tra cứu, không phải lệnh áp tất cả SQL lên bất kỳ DB nào. Trước áp dụng cần xác định target, đối chiếu schema hiện có, backup và khôi phục thử, kiểm SQL lặp/schema diff/dữ liệu cũ, regenerate client/build tương ứng rồi smoke có cleanup. Không reset/seed DB dùng chung hoặc drop cột để quay về UI cũ.
 
 Ngày 01–02/11 đã có bằng chứng áp dụng localhost, không suy ra mọi DB đã cập nhật. [Release đợt 1](../evidence/reviews/round-1/release.json), [release đợt 2](../evidence/reviews/round-2/release.json), [smoke đợt 2](../evidence/reviews/round-2/live-smoke.json). Dump/env/upload backup thật là dữ liệu cục bộ được quản lý riêng, không sao chép vào tài liệu/evidence chia sẻ.
 
-**Mã hồ sơ rút gọn (05/11/2026):** áp `document-codes.sql` trước khi khởi động backend mới. PortalService.create cấp `DN` khi tạo bản nháp; PortalService.accept và LoanApplicationsService.create dùng chung bộ đếm `SME`. UUID, unique constraint và các mã đã lưu giữ nguyên; không cần Prisma generate hoặc đổi schema. SQL chỉ thêm hai sequence và khởi tạo bằng số ngắn lớn nhất + 1 khi sequence chưa tồn tại; không reset sequence đã có. PostgreSQL `nextval` bảo đảm cấp số đồng thời, có thể bỏ số khi rollback và không được reset để lấp số khuyết. Khi restore cần giữ cả sequence; nếu thiếu sequence, backend báo lỗi thay vì tự sinh mã khác.
+**Mã hồ sơ:** đề nghị cổng là `DN-n` (cần `document-codes.sql`; PortalService.create cấp bằng `nextval`). Hồ sơ vay là `SME-<ngày tạo giờ Việt Nam>-<số trong ngày, từ 8001>` (07/12/2026): LoanApplicationsService.create, PortalService.accept và `seed:demo` cùng gọi `nextLoanCode` trong transaction tạo hồ sơ; khóa tư vấn theo ngày chống trùng khi tạo đồng thời. Số của hồ sơ cuối ngày đã bị xóa được cấp lại.
 
 Kiểm tra độc lập: `npm.cmd --prefix backend run test:document-codes`; kiểm tra service–Prisma–PostgreSQL tạm: `npm.cmd --prefix backend run check:document-codes` (Docker, image `postgres:16-alpine` đã có, không pull, tự dọn container/volume thử). Script này không dùng DATABASE_URL của hệ thống đang vận hành. Trạng thái áp dụng local và bằng chứng nằm tại mục mã hồ sơ rút gọn trong [Master](SME_MASTER.md#nhom-1).
 

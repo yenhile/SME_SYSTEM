@@ -3,16 +3,17 @@
  * Chạy sau `npm run prisma:push`, `npm run prisma:seed` (seed bật PA1 và đặt định mức) và `npm run build`:
  *     npm run seed:demo            (thêm dữ liệu demo nếu chưa có)
  *     npm run seed:demo -- --reset (gỡ dữ liệu demo cũ rồi dựng lại)
- *     npm run seed:demo -- --append (giữ dữ liệu demo cũ, thêm một bộ mới; mã số thuế và mã hồ sơ đánh tiếp sau mã lớn nhất đang có)
+ *     npm run seed:demo -- --append (giữ dữ liệu demo cũ, thêm một bộ mới; mã số thuế đánh tiếp sau mã demo lớn nhất đang có)
  *
  * - Đây là dữ liệu MÔ PHỎNG, không phải dữ liệu thật và không dùng để huấn luyện mô hình.
+ * - Mã hồ sơ SME-<ngày tạo>-<số từ 8001> cấp bằng cùng hàm với hồ sơ tại quầy và qua cổng, theo thứ tự ngày tạo.
  * - Giờ xử lý lấy từ backend/prisma/demo-cases.json (hồ sơ giả lập). Thời điểm vào/ra từng công đoạn tính bằng đúng hàm giờ làm việc
  *   của backend (lịch VN-2026), định mức SLA đọc từ bảng workflow_stages nên đổi định mức rồi chạy lại với --reset là khớp.
  * - Mật khẩu tài khoản mô phỏng: biến DEMO_PASSWORD; không đặt thì sinh ngẫu nhiên và in ra một lần. Không chạy khi NODE_ENV=production.
  * - Số giờ đã dùng của hồ sơ mở tính tại lúc chạy; đồng hồ SLA vẫn chạy tiếp nên TRƯỚC MỖI BUỔI DEMO chạy lại `npm run seed:demo -- --reset`.
- * - Công ty demo có taxCode bắt đầu bằng DEMO. Gỡ thủ công:
- *     DELETE FROM loan_applications WHERE company_id IN (SELECT id FROM companies WHERE tax_code LIKE 'DEMO%');
- *     DELETE FROM companies WHERE tax_code LIKE 'DEMO%';
+ * - Công ty demo nhận diện theo scripts/demo-data.cjs (mã số thuế mở đầu "00" kèm địa chỉ "đường mô phỏng"). Gỡ thủ công:
+ *     DELETE FROM loan_applications WHERE company_id IN (SELECT id FROM companies WHERE tax_code LIKE '00%' AND address LIKE '%đường mô phỏng%');
+ *     DELETE FROM companies WHERE tax_code LIKE '00%' AND address LIKE '%đường mô phỏng%';
  *   (tài khoản mô phỏng không bị gỡ bởi --reset; tắt/xóa trong màn quản trị người dùng nếu cần)
  * - Lịch 2026 kết thúc 31/12/2026: chạy sau ngày đó cần lịch mới.
  * - Loại vay chưa có khung lãi suất hiệu lực thì được tạo khung mô phỏng (scripts/rate-band-fixtures.cjs), không ghi nhật ký quản trị;
@@ -32,7 +33,9 @@ const { workingDeadline, workingHoursBetween } = require(path.join(DIST, 'module
 const { BRANCH_POLICY } = require(path.join(DIST, 'modules/workflow/loan-policy'));
 const { reportEvidence, digest } = require(path.join(DIST, 'modules/appraisal/appraisal.logic'));
 const { selectActiveBand } = require(path.join(DIST, 'modules/rate-bands/rate-band.logic'));
+const { nextLoanCode } = require(path.join(DIST, 'common/document-codes'));
 const { ensureSimulatedBands, rateInBand } = require('./rate-band-fixtures.cjs');
+const { DEMO_ADDRESS_MARK, demoCompanyWhere, demoTaxCode, lastDemoTaxSequence } = require('./demo-data.cjs');
 
 const CAL_VERSION = 'VN-20260101-20270131-v2';
 const cal = calendarByVersion(CAL_VERSION);
@@ -127,10 +130,10 @@ async function main() {
   if (!activation) throw new Error('PA1 chưa được kích hoạt với lịch ' + CAL_VERSION + '; chạy npm run prisma:seed trước.');
   const SLA = { TIEP_NHAN: stage.TIEP_NHAN.standardSlaHours, THAM_DINH: stage.THAM_DINH.standardSlaHours, HOAN_TAT: stage.HOAN_TAT.standardSlaHours };
 
-  const existing = await db.company.count({ where: { taxCode: { startsWith: 'DEMO' } } });
+  const existing = await db.company.count({ where: demoCompanyWhere });
   if (existing && !RESET && !APPEND) { console.log(`Đã có ${existing} công ty demo; bỏ qua. Dùng --reset để dựng lại hoặc --append để thêm bộ mới.`); await app.close(); return; }
   if (existing && RESET) {
-    const demoLoan = { company: { taxCode: { startsWith: 'DEMO' } } };
+    const demoLoan = { company: demoCompanyWhere };
     // Thông báo, yêu cầu điều chuyển và đề nghị cổng không tự xóa theo hồ sơ. Hồ sơ demo gắn với đề nghị cổng thì dừng thay vì xóa dữ liệu của doanh nghiệp.
     const linkedPortal = await db.portalRequest.count({ where: { loan: demoLoan } });
     if (linkedPortal) throw new Error(`${linkedPortal} đề nghị cổng doanh nghiệp đang gắn với hồ sơ demo; không dựng lại để tránh xóa dữ liệu cổng.`);
@@ -138,7 +141,7 @@ async function main() {
       const notices = await tx.internalNotification.deleteMany({ where: { OR: [{ application: demoLoan }, { assignmentChangeRequest: { application: demoLoan } }] } });
       await tx.assignmentChangeRequest.deleteMany({ where: { application: demoLoan } });
       await tx.loanApplication.deleteMany({ where: demoLoan });
-      await tx.company.deleteMany({ where: { taxCode: { startsWith: 'DEMO' } } });
+      await tx.company.deleteMany({ where: demoCompanyWhere });
       return notices.count;
     }, { timeout: 120000 });
     console.log(`Đã gỡ dữ liệu demo cũ (${existing} công ty, ${removed} thông báo nội bộ).`);
@@ -194,18 +197,11 @@ async function main() {
   ];
   const plan = [...done, ...open.map(([kind, elapsed, status]) => ({ c: take(cleanPool, 1)[0], kind, elapsed, status }))];
 
-  // Mã số thuế DEMO và mã hồ sơ SME-<ngày>-<số> đánh tiếp sau số lớn nhất đang có để không trùng dữ liệu còn giữ lại.
-  let companySeq = 100000, created = 0, tnRound = 0, tdRound = 0, doneRound = 0;
-  for (const { taxCode } of await db.company.findMany({ where: { taxCode: { startsWith: 'DEMO' } }, select: { taxCode: true } })) {
-    const n = Number(taxCode.slice(4)); if (Number.isInteger(n) && n > companySeq) companySeq = n;
-  }
-  const codeSeq = {}, openIds = [];
-  for (const { applicationCode } of await db.loanApplication.findMany({ where: { applicationCode: { startsWith: 'SME-' } }, select: { applicationCode: true } })) {
-    const m = /^SME-(\d{8})-(\d+)$/.exec(applicationCode);
-    if (m && Number(m[2]) >= 8000 && Number(m[2]) > (codeSeq[m[1]] || 0)) codeSeq[m[1]] = Number(m[2]);
-  }
+  let created = 0, tnRound = 0, tdRound = 0, doneRound = 0;
+  let companySeq = lastDemoTaxSequence((await db.company.findMany({ where: demoCompanyWhere, select: { taxCode: true } })).map(c => c.taxCode));
+  const openIds = [];
   const base = { slaPolicy: 'PA1', slaCalendarVersion: CAL_VERSION };
-  for (const item of plan) {
+  const timeline = (item) => {
     const { c, kind } = item;
     let tl;
     if (kind === 'DONE') {
@@ -213,7 +209,6 @@ async function main() {
         const cand = forward(randomWorkStart(new Date('2026-01-12T01:00:00Z'), new Date(NOW.getTime() - 6 * 24 * H)), c, splitWaits(c));
         if (cand.tdExit.getTime() < NOW.getTime() - 6 * H) tl = cand;
       }
-      if (!tl) continue;
     } else if (kind === 'CLOSED') {
       const start = randomWorkStart(new Date(NOW.getTime() - 90 * 24 * H), new Date(NOW.getTime() - 32 * 24 * H));
       const pStart = new Date(start.getTime() + 2 * 24 * H), closeAt = new Date(pStart.getTime() + (11 + Math.floor(rnd() * 4)) * 24 * H);
@@ -227,16 +222,19 @@ async function main() {
       const cc = { ...c, rounds: Math.min(c.rounds, 1) }, w = splitWaits(cc);
       tl = forward(solveStart((s) => workingHoursBetween(forward(s, cc, w).tdEnter, NOW, cal), item.elapsed), cc, w);
     }
+    return tl;
+  };
+  const scheduled = plan.map(item => ({ ...item, tl: timeline(item) })).filter(item => item.tl).sort((a, b) => a.tl.start - b.tl.start);
 
+  for (const item of scheduled) {
+    const { c, kind, tl } = item;
     const owner = (kind === 'DONE' || kind === 'CLOSED') ? CBTD[doneRound++ % CBTD.length] : (kind === 'TD' ? OPEN_POOL[tdRound++ % OPEN_POOL.length] : OPEN_POOL[tnRound++ % OPEN_POOL.length]);
     const cbtd = owner, tq = pick(TQ.filter(x => x !== cbtd));
-    const day = tl.start.toISOString().slice(0, 10).replace(/-/g, '');
-    codeSeq[day] = (codeSeq[day] || 8000) + 1;
     const industry = pick(INDUSTRY[c.scope] || INDUSTRY.KHAC);
     const company = await db.company.create({ data: {
-      taxCode: 'DEMO' + String(++companySeq), companyName: `Công ty TNHH ${pick(WORDS_BY_INDUSTRY[industry])} ${pick(W1)}`, industry,
+      taxCode: demoTaxCode(++companySeq), companyName: `Công ty TNHH ${pick(WORDS_BY_INDUSTRY[industry])} ${pick(W1)}`, industry,
       establishedYear: 2026 - c.years, annualRevenue: Math.round(c.revenue * 1e9), charterCapital: Math.round(c.revenue * 0.3e9),
-      representativeName: pick(REPRESENTATIVES), phone: '09' + String(Math.floor(rnd() * 1e8)).padStart(8, '0'), address: `${1 + Math.floor(rnd() * 200)} đường mô phỏng, ${pick(ADDRESSES)}`,
+      representativeName: pick(REPRESENTATIVES), phone: '09' + String(Math.floor(rnd() * 1e8)).padStart(8, '0'), address: `${1 + Math.floor(rnd() * 200)} ${DEMO_ADDRESS_MARK}, ${pick(ADDRESSES)}`,
     } });
     const proposed = Math.round(c.amount * 1e9);
     const done = kind === 'DONE', closed = kind === 'CLOSED', finished = done || closed;
@@ -245,7 +243,7 @@ async function main() {
     const loanType = c.term >= 12 && c.amount > 3 ? 'VAY_DAU_TU_TSCD' : 'VAY_VON_LUU_DONG';
     const band = bandFor(loanType, c.term);
     const loan = await db.loanApplication.create({ data: {
-      applicationCode: `SME-${day}-${codeSeq[day]}`, companyId: company.id, loanPurpose: pick(['Bổ sung vốn lưu động', 'Mua nguyên vật liệu', 'Mở rộng kho xưởng', 'Đầu tư máy móc thiết bị']),
+      applicationCode: await nextLoanCode(db, tl.start), companyId: company.id, loanPurpose: pick(['Bổ sung vốn lưu động', 'Mua nguyên vật liệu', 'Mở rộng kho xưởng', 'Đầu tư máy móc thiết bị']),
       loanType, proposedAmount: proposed, officialAmount: proposed, loanTermMonths: c.term,
       currentStage: finished ? 'HOAN_TAT' : (kind === 'TD' ? 'THAM_DINH' : 'TIEP_NHAN'), currentStatus: closed ? 'CLOSED_TIMEOUT' : done ? (approved ? 'APPROVED' : 'REJECTED') : item.status,
       assignedTo: users[cbtd], intakeOfficerId: users[cbtd], businessPolicyVersion: BRANCH_POLICY, isDocumentComplete: closed ? false : !done ? (item.status !== 'RECEIVED' && item.status !== 'SUPPLEMENT_REQUIRED') : true,

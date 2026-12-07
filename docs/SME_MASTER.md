@@ -318,6 +318,8 @@ Chi tiết phương án, đánh giá 7 view, wireframe, tiêu chí nghiệm thu 
 
 #### Mã đề nghị và hồ sơ vay rút gọn — 05/11/2026
 
+> Phần mã hồ sơ vay `SME-n` đã được thay ngày 07/12/2026 bằng dạng `SME-<ngày>-<số>`; mã đề nghị `DN-n` vẫn áp dụng.
+
 **PO đã duyệt triển khai:** đề nghị Doanh nghiệp `DN-1`, `DN-2`…; hồ sơ vay `SME-1`, `SME-2`…; không ngày tháng/số 0 đệm/chuỗi ngẫu nhiên. Giữ UUID, mã cũ và liên kết lịch sử. Hai bộ đếm độc lập, dùng chung bộ đếm SME cho tiếp nhận Portal và tạo tại quầy.
 
 **Kế hoạch và ảnh hưởng ngang → sâu:** (1) test trước cho định dạng, bộ đếm lớn, fail-closed và idempotency; (2) thêm allocator PostgreSQL sequence dùng trong transaction hiện hữu, thay đúng ba nơi sinh mã: PortalService.create/accept và LoanApplicationsService.create; (3) SQL cộng thêm tạo hai sequence, tiếp nối số ngắn đã tồn tại và không reset khi chạy lại; (4) kiểm tra PostgreSQL tạm riêng cho đồng thời/rollback/restart, hồi quy tạo/gửi/tiếp nhận, build/CodeGraph. API/controller/DTO/schema UUID/quyền/checklist/Company/snapshot/SLA/ML giữ nguyên. Frontend và thông báo dùng nguyên chuỗi mã API, đã tìm nơi tiêu thụ và không cần đổi UI.
@@ -1947,6 +1949,21 @@ Kịch bản kiểm chứng tự động `backend/scripts/verify-local-running-s
 ---
 
 <a id="quyet-dinh-po-va-ranh-gioi"></a>
+### Sửa ba lỗi PO báo — 07/12/2026 (PO duyệt, chưa commit)
+
+1. **Khối "Cần xử lý ngay":** giữ 5 hồ sơ; dòng "Còn N hồ sơ khác trong danh sách bên dưới" thay bằng nút **Xem thêm N hồ sơ / Thu gọn** ngay trong khối.
+2. **Menu:** bấm menu (hoặc mở đề nghị từ thông báo) thì module dựng lại ở view mặc định, mọi vai trò; nút quay lại trong hồ sơ vẫn giữ tab, bộ lọc, vị trí cuộn.
+3. **Dữ liệu demo:** mã hồ sơ cấp bằng cùng hàm với tại quầy và cổng (dạng ở mục 4); mã số thuế là 10 chữ số mở đầu `00`. Công ty demo nhận diện ở `backend/scripts/demo-data.cjs` (mã `00…` kèm địa chỉ "đường mô phỏng", hoặc mã `DEMO…` cũ). 
+4. **Mã hồ sơ vay (PO chốt cùng ngày, thay quyết định mã ngắn 05/11):** `SME-<ngày tạo giờ Việt Nam>-<số trong ngày, từ 8001>`, ví dụ `SME-20261022-8001`, chung cho tại quầy, cổng và demo (`nextLoanCode`, khóa theo ngày). Mã đề nghị cổng giữ `DN-n`.
+
+**Kiểm chứng:** test đỏ trước khi sửa; backend `npm test` 559/559; 26 gói `test:*` frontend và hai bản build đạt. Trên PostgreSQL tạm (đã xóa): `seed`, `seed:demo`, `--reset`, `demo:status` chạy đạt; trình duyệt CBTD và Quản lý xác nhận hành vi mục 1, 2.
+
+**Đã áp local (07/12, PO cho phép):** backup `backups/local_sme_loan_pre_demo_refresh_20261207_211416.dump`, khôi phục thử khớp số dòng 27 bảng và diễn tập trên bản khôi phục; `seed-demo --reset` gỡ 200 công ty demo cũ, dựng 200 hồ sơ, 34/34 dự báo. 7 hồ sơ nhập tay, 10 công ty ngoài demo, đề nghị cổng và tài khoản không đổi.
+
+**Mã dạng ngày — đã áp local:** backup `backups/local_sme_loan_pre_dated_codes_20261207_212259.dump`, diễn tập trên bản khôi phục, rồi chạy `backend/prisma/dated-loan-codes.sql`: đổi 207 mã và mã nhắc trong thông báo, mọi cột khác giữ nguyên; chạy lại không đổi thêm. 4 thông báo của hai hồ sơ không còn tồn tại (`SME-20`, `SME-23`) giữ chữ cũ. Kiểm chứng: backend 561/561, `check:document-codes` 22/22 (gồm 12 lần tạo đồng thời).
+
+**Còn lại:** cloud **chưa đổi**; khi triển khai backend mới lên cloud, hồ sơ tạo sau đó theo dạng ngày, hồ sơ cũ cần chạy cùng SQL. Ngoài phạm vi, chờ PO: câu "vượt SLA 112 giờ" trong khối ưu tiên dễ hiểu là trễ thêm 112 giờ.
+
 ## 7. Quyết định PO và các ranh giới bất biến phải giữ
 
 Toàn bộ quá trình phát triển và vận hành hệ thống SME Loan Workflow phải tuân thủ nghiêm ngặt các quyết định có hiệu lực của PO:
