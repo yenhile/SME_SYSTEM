@@ -32,6 +32,7 @@ function Workspace() {
   const [showCreate, setShowCreate] = useState(false);
   const [accountPage, setAccountPage] = useState<AccountPageKind | null>(null);
   const [revision, setRevision] = useState(0);
+  const [menuVisit, setMenuVisit] = useState(0);
   const [intakeTarget, setIntakeTarget] = useState<{ id: string; revision: number } | null>(null);
   const isAuthority = activeRole === 'THAM_QUYEN';
   const [appraisalRef, setAppraisalRef] = useState<string | null>(() => isAuthority ? appraisalRefFromPath(window.location.pathname) : null);
@@ -126,6 +127,18 @@ function Workspace() {
     return true;
   };
 
+  /** Mở module từ menu hoặc thông báo: màn hình dựng lại ở view mặc định. Nút quay lại trong hồ sơ dùng `changeTab` để giữ nguyên danh sách. */
+  const openModule = (next: Tab) => {
+    if (!changeTab(next)) return false;
+    setSelectedLoanId(null);
+    setCoordinationId(null);
+    setIntakeTarget(null);
+    setMenuVisit(value => value + 1);
+    listScroll.current = 0;
+    window.scrollTo({ top: 0 });
+    return true;
+  };
+
   const openCase = (subject: { type: 'LOAN' | 'PORTAL'; id: string }) => {
     setCoordinationId(null);
     if (subject.type === 'LOAN') openLoan(subject.id);
@@ -142,11 +155,11 @@ function Workspace() {
     <div className="app-container" data-role={activeRole}>
       <Navbar
         activeTab={accountPage ? ('' as Tab) : activeTab}
-        onTabChange={changeTab}
+        onTabChange={openModule}
         onOpenAccountPage={openAccountPage}
         onOpenIntake={id => {
           setSelectedLoanId(null);
-          if (!changeTab('loans')) return;
+          if (!openModule('loans')) return;
           setIntakeTarget(previous => ({ id, revision: (previous?.revision ?? 0) + 1 }));
         }}
         onOpenLoan={openLoan}
@@ -202,7 +215,7 @@ function Workspace() {
 
       <main className="main-content">
         {accountPage && <AccountPage kind={accountPage} onBack={() => setAccountPage(null)} />}
-        <div hidden={Boolean(accountPage)}>
+        <div key={menuVisit} hidden={Boolean(accountPage)}>
         {appraisalRef ? (
           <AppraisalWorkspace key={appraisalRef} reference={appraisalRef} lookup={lookup} onOpenForReview={openLoan} onBack={() => changeTab(lookup || tab === 'loans' ? 'loans' : 'appraisal')} onChanged={refresh} onResolved={showAppraisalCode} />
         ) : activeTab === 'loans' && (
