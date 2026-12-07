@@ -7,7 +7,7 @@ import { compareLoanQueue } from './loan-queue';
 import { assertQueueRequest, classifyQueueRow, QUEUE_GROUPS, type QueueActor, type QueueGroup, type QueueReason } from './appraisal-queue';
 import { isEvidenceChanged, rateDecisionView } from '../appraisal/appraisal.logic';
 import { bandView, findActiveBand } from '../rate-bands/rate-band.logic';
-import { nextDocumentCode } from '../../common/document-codes';
+import { nextLoanCode } from '../../common/document-codes';
 import { assertOfficerMayWriteCompany } from '../companies/company-access';
 import { companySnapshot, lockCompany, withLoanCompany } from '../companies/company-snapshot';
 import { SLA_POLICY_PA1, computeStageClosing, resolveStageSla, stageSlaSummary } from '../workflow/sla/sla-policy';
@@ -128,7 +128,7 @@ export class LoanApplicationsService {
     const assignedUser = dto.assignedTo || creatorUserId;
     const loan = await tx.loanApplication.create({
       data: {
-        applicationCode: await nextDocumentCode(tx, 'SME'),
+        applicationCode: await nextLoanCode(tx, clock),
         businessPolicyVersion: BRANCH_POLICY, intakeOfficerId: creatorUserId,
         companyId: company.id,
         companySnapshot: companySnapshot(company),

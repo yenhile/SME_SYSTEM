@@ -10,7 +10,6 @@ require('reflect-metadata');
 if (!process.argv.includes('--isolated')) throw Error('Use --isolated to run in a disposable PostgreSQL container');
 const root = path.resolve(__dirname, '../..');
 const evidence = path.join(root, 'evidence/reviews/document-codes-20261105');
-const renumber = process.argv.includes('--renumber');
 const migration = fs.readFileSync(path.join(root, 'backend/prisma/document-codes.sql'), 'utf8');
 const result = { environment: 'Owned temporary postgres:16-alpine container; synthetic data only', checks: [] };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -27,12 +26,12 @@ function run(command, args, input, extraEnv = {}) {
 }
 function check(label, actual, expected = true) { assert.deepEqual(actual, expected, label); result.checks.push({ label, pass: true }); }
 const previous = require.extensions['.ts'];
-let PortalService, LoanApplicationsService, nextDocumentCode;
+let PortalService, LoanApplicationsService, nextDocumentCode, nextLoanCode;
 try {
   require.extensions['.ts'] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true, experimentalDecorators: true, emitDecoratorMetadata: true } }).outputText, f);
   ({ PortalService } = require('../src/modules/portal/portal.service.ts'));
   ({ LoanApplicationsService } = require('../src/modules/loan-applications/loan-applications.service.ts'));
-  ({ nextDocumentCode } = require('../src/common/document-codes.ts'));
+  ({ nextDocumentCode, nextLoanCode } = require('../src/common/document-codes.ts'));
 } finally { if (previous) require.extensions['.ts'] = previous; else delete require.extensions['.ts']; }
 Object.assign(process.env, { NODE_ENV: 'test', PORTAL_V2_ROLLOUT_ENABLED: 'false', PORTAL_FOUNDATION_PREVIEW: 'true', PORTAL_V2_INTAKE_CYCLE_ENABLED: 'false' });
 let container, db, db2, seeded;
@@ -59,20 +58,21 @@ async function main() {
   const officer = await db.user.create({ data: { username: 'codes-officer', email: 'officer@example.test', fullName: 'Synthetic officer', passwordHash: 'synthetic-not-a-login-hash', roles: { create: { roleId: role.id } } } });
   await db.workflowStage.create({ data: { stageCode: 'TIEP_NHAN', stageName: 'Synthetic intake', standardSlaHours: 24, orderIndex: 1 } });
 
+  const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10).replace(/-/g, '');
   const first = await portal.create(account.id, { data: valid });
   check('Portal first draft uses DN-1', first.reference, 'DN-1');
   check('Internal UUID is preserved', /^[a-f0-9-]{36}$/.test(first.id));
   const direct = await bank.create({ ...valid, taxCode: '1000000002' }, officer.id);
-  check('Counter creation uses SME-1 independently of DN', direct.loan.applicationCode, 'SME-1');
+  check('Counter creation uses the dated loan code', direct.loan.applicationCode, `SME-${today}-8001`);
   await db.portalRequest.update({ where: { id: first.id }, data: { status: 'ASSIGNED', assignedTo: officer.id } });
   const accepted = await portal.accept(first.id, officer.id);
   const acceptedLoan = await db.loanApplication.findUniqueOrThrow({ where: { id: accepted.loanId } });
-  check('Portal acceptance shares the same SME counter', acceptedLoan.applicationCode, 'SME-2');
+  check('Portal acceptance shares the same daily numbering', acceptedLoan.applicationCode, `SME-${today}-8002`);
   check('Acceptance retains original DN reference', accepted.request.reference, 'DN-1');
   const replay = await portal.accept(first.id, officer.id);
   check('Acceptance replay retains the same linked loan', replay.loanId, accepted.loanId);
   const nextBank = await bank.create({ ...valid, taxCode: '1000000003' }, officer.id);
-  check('Acceptance replay consumes no extra SME code', nextBank.loan.applicationCode, 'SME-3');
+  check('Acceptance replay consumes no extra loan code', nextBank.loan.applicationCode, `SME-${today}-8003`);
   const key = randomUUID();
   const same = await Promise.all(Array.from({ length: 8 }, (_, i) => (i % 2 ? portal : portal2).create(account.id, { formVersion: 2, clientRequestId: key, data: {} })));
   check('Concurrent V2 retries produce one request and reference', [...new Set(same.map(row => row.reference))], ['DN-2']);
@@ -81,9 +81,8 @@ async function main() {
   const distinct = await Promise.all(Array.from({ length: 24 }, (_, i) => (i % 2 ? portal : portal2).create(account.id, { formVersion: 2, clientRequestId: randomUUID(), data: {} })));
   check('24 concurrent requests have 24 distinct short codes', new Set(distinct.map(row => row.reference)).size, 24);
   check('Concurrent requests allocate DN-3 through DN-26', distinct.map(row => Number(row.reference.slice(3))).sort((a, b) => a - b), Array.from({ length: 24 }, (_, i) => i + 3));
-  const allocated = await Promise.all(Array.from({ length: 24 }, (_, i) => nextDocumentCode(i % 2 ? db : db2, 'SME')));
-  check('24 parallel SME allocations are unique across connections', new Set(allocated).size, 24);
-  check('Parallel SME allocations share the existing sequence', allocated.map(code => Number(code.slice(4))).sort((a, b) => a - b), Array.from({ length: 24 }, (_, i) => i + 4));
+  const parallel = await Promise.all(Array.from({ length: 12 }, (_, i) => (i % 2 ? bank : new LoanApplicationsService(db2)).create({ ...valid, taxCode: String(1000000100 + i) }, officer.id)));
+  check('12 concurrent loan creations take consecutive numbers', parallel.map(row => row.loan.applicationCode).sort(), Array.from({ length: 12 }, (_, i) => `SME-${today}-${8004 + i}`));
   let rolledBack;
   await assert.rejects(db.$transaction(async tx => { rolledBack = await nextDocumentCode(tx, 'DN'); throw Error('intentional rollback'); }), /intentional rollback/);
   check('Rollback allocates the expected code', rolledBack, 'DN-27');
@@ -104,40 +103,14 @@ async function main() {
   check('Counter survives PostgreSQL restart', await nextDocumentCode(db, 'DN'), 'DN-31');
 
   await psql('CREATE DATABASE codes_seeded;');
-  await psql("CREATE TABLE portal_requests (id text PRIMARY KEY, reference text UNIQUE); CREATE TABLE loan_applications (id text PRIMARY KEY, application_code text UNIQUE); INSERT INTO portal_requests VALUES ('old-dn','DN-20261105-ABC'),('short-dn','DN-7'); INSERT INTO loan_applications VALUES ('old-sme','SME-20261105-ABC'),('short-sme','SME-12');", 'codes_seeded');
+  await psql("CREATE TABLE portal_requests (id text PRIMARY KEY, reference text UNIQUE); CREATE TABLE loan_applications (id text PRIMARY KEY, application_code text UNIQUE); INSERT INTO portal_requests VALUES ('old-dn','DN-20261105-ABC'),('short-dn','DN-7'); INSERT INTO loan_applications VALUES ('old-sme','SME-20261105-8007');", 'codes_seeded');
   await psql(migration, 'codes_seeded');
   seeded = new PrismaClient({ datasources: { db: { url: url('codes_seeded') } } });
   check('Migration resumes above an existing DN short code', await nextDocumentCode(seeded, 'DN'), 'DN-8');
-  check('Migration resumes above an existing SME short code', await nextDocumentCode(seeded, 'SME'), 'SME-13');
   const old = await seeded.$queryRaw`SELECT id, reference FROM portal_requests ORDER BY id`;
   check('Migration preserves all old identifiers and references', old, [{ id: 'old-dn', reference: 'DN-20261105-ABC' }, { id: 'short-dn', reference: 'DN-7' }]);
-  check('Old bank code remains unchanged', (await seeded.$queryRaw`SELECT application_code FROM loan_applications WHERE id='old-sme'`)[0].application_code, 'SME-20261105-ABC');
-  await psql(migration, 'codes_seeded');
-  check('Migration replay never reuses an allocation without a record', await nextDocumentCode(seeded, 'SME'), 'SME-14');
-  if (renumber) {
-    await psql("ALTER TABLE portal_requests ADD COLUMN created_at timestamptz NOT NULL DEFAULT '2026-01-01T00:00:00Z', ADD COLUMN data jsonb NOT NULL DEFAULT '{\"preserve\":true}'; ALTER TABLE loan_applications ADD COLUMN created_at timestamptz NOT NULL DEFAULT '2026-01-01T00:00:00Z', ADD COLUMN status text NOT NULL DEFAULT 'RECEIVED'; CREATE TABLE linked_history(id text PRIMARY KEY,request_id text REFERENCES portal_requests(id),loan_id text REFERENCES loan_applications(id),notes text); INSERT INTO linked_history VALUES ('history','old-dn','old-sme','Historical DN-20261105-ABC / SME-20261105-ABC'); INSERT INTO portal_requests(id,reference,created_at) VALUES ('old-dn-2','DN-20261106-DEF','2026-01-02T00:00:00Z');", 'codes_seeded');
-    const file = path.join(root, 'backend/prisma/renumber-document-codes.sql');
-    const sql = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    const beforeHistory = await seeded.$queryRaw`SELECT * FROM linked_history`;
-    const codes = JSON.parse((await psql(sql, 'codes_seeded')) || '[]');
-    check('Renumber replaces exactly two old requests and one old loan', codes.length, 3);
-    check('Renumber follows creation order and existing counters', codes.filter(row => row.prefix === 'DN').map(row => row.new_code), ['DN-9', 'DN-10']);
-    check('Renumber keeps the existing short DN code', (await seeded.$queryRaw`SELECT reference FROM portal_requests WHERE id='short-dn'`)[0].reference, 'DN-7');
-    check('Renumber keeps the existing short SME code', (await seeded.$queryRaw`SELECT application_code FROM loan_applications WHERE id='short-sme'`)[0].application_code, 'SME-12');
-    check('Renumber retains linked IDs and historical content exactly', await seeded.$queryRaw`SELECT * FROM linked_history`, beforeHistory);
-    check('Next request continues after renamed records', await nextDocumentCode(seeded, 'DN'), 'DN-11');
-    check('Next loan continues after renamed records', await nextDocumentCode(seeded, 'SME'), 'SME-16');
-    check('Renumber replay changes no codes', JSON.parse((await psql(sql, 'codes_seeded')) || '[]'), []);
-    check('Renumber replay consumes no numbers', await nextDocumentCode(seeded, 'DN'), 'DN-12');
-    await psql("INSERT INTO portal_requests(id,reference) VALUES ('old-conflict','DN-OLD'); INSERT INTO loan_applications(id,application_code) VALUES ('old-conflict','SME-OLD'); ALTER SEQUENCE loan_application_code_seq RESTART WITH 12;", 'codes_seeded');
-    const beforeFailure = await seeded.$queryRaw`SELECT id,reference FROM portal_requests ORDER BY id`;
-    await assert.rejects(psql(sql, 'codes_seeded'));
-    check('A conflicting loan code rolls back earlier request renames', await seeded.$queryRaw`SELECT id,reference FROM portal_requests ORDER BY id`, beforeFailure);
-    check('A failed renumber preserves the old loan code', (await seeded.$queryRaw`SELECT application_code FROM loan_applications WHERE id='old-conflict'`)[0].application_code, 'SME-OLD');
-  }
-  await psql('DROP SEQUENCE loan_application_code_seq;', 'codes_seeded');
-  await assert.rejects(nextDocumentCode(seeded, 'SME'));
-  check('Missing real database counter fails closed', true);
+  check('Loan numbering continues after the largest number of that day', await nextLoanCode(seeded, new Date('2026-11-05T03:00:00Z')), 'SME-20261105-8008');
+  check('Another day starts at 8001', await nextLoanCode(seeded, new Date('2026-11-06T03:00:00Z')), 'SME-20261106-8001');
 }
 (async () => {
   fs.mkdirSync(evidence, { recursive: true });
@@ -150,7 +123,7 @@ async function main() {
       assert.equal(owned, 'isolated');
       await run('docker', ['rm', '-f', '-v', container]); result.cleanedUp = true;
     }
-    fs.writeFileSync(path.join(evidence, renumber ? 'renumber-postgres-results.json' : 'postgres-results.json'), JSON.stringify(result, null, 2));
+    fs.writeFileSync(path.join(evidence, 'dated-postgres-results.json'), JSON.stringify(result, null, 2));
     console.log(JSON.stringify({ pass: result.pass, checks: result.checks.length, error: result.error, cleanedUp: result.cleanedUp }, null, 2));
   }
 })();

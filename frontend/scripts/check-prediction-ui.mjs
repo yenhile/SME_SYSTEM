@@ -50,3 +50,13 @@ test('display fixes from the full UI audit stay fixed', async () => {
   assert.match(dashboard, /onTimeSummary\(bottlenecks\)/, 'the on-time rate is shown with the cumulative figures');
   assert.match(dashboard, /const v = pa1 \?\? st;/, 'the bottleneck table shows PA1 figures first');
 });
+
+test('the officer panel keeps five rows and offers a button to show the rest instead of pointing at the list below', async () => {
+  const panel = await read('components/MyWarningsPanel.tsx');
+  assert.match(panel, /const MAX_ROWS = 5;/);
+  assert.match(panel, /showAll \? urgent : urgent\.slice\(0, MAX_ROWS\)/);
+  assert.match(panel, /aria-expanded=\{showAll\}/);
+  assert.match(panel, /Xem thêm \$\{urgent\.length - MAX_ROWS\} hồ sơ/);
+  assert.match(panel, /Thu gọn/);
+  assert.doesNotMatch(panel, /trong danh sách bên dưới/);
+});

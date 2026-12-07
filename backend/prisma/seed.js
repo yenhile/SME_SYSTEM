@@ -175,28 +175,30 @@ async function main() {
   console.log('5. Khởi tạo Hồ sơ Vay mẫu...');
 
   // Hồ sơ 1: An Phú - Vay 3.5 tỷ (ĐÃ_PHÊ_DUYỆT)
-  const app1 = await prisma.loanApplication.upsert({
-    where: { applicationCode: 'SME-20260901-0001' },
-    update: {},
-    create: {
-      applicationCode: 'SME-20260901-0001',
-      companyId: companies['0314567890'].id,
-      loanPurpose: 'Bổ sung vốn lưu động thu mua nguyên phụ liệu may mặc phục vụ đơn hàng quý 4',
-      loanType: LoanType.VAY_VON_LUU_DONG,
-      proposedAmount: 3500000000,
-      officialAmount: 3500000000,
-      approvedAmount: 3500000000,
-      loanTermMonths: 12,
-      interestRate: 8.5,
-      currentStage: StageCode.HOAN_TAT,
-      currentStatus: LoanStatus.APPROVED,
-      assignedTo: users['test_cbtd'].id,
-      isDocumentComplete: true,
-      supplementCount: 0,
-      createdAt: new Date('2026-09-01T08:30:00Z'),
-      completedAt: new Date('2026-09-03T16:00:00Z'),
-    },
-  });
+  const sample = { companyId: companies['0314567890'].id, loanPurpose: 'Bổ sung vốn lưu động thu mua nguyên phụ liệu may mặc phục vụ đơn hàng quý 4' };
+  if (!(await prisma.loanApplication.findFirst({ where: sample }))) {
+    const [{ last }] = await prisma.$queryRaw`SELECT GREATEST(COALESCE(MAX(substring(application_code FROM '-([0-9]+)$')::int), 8000), 8000) AS last FROM loan_applications WHERE application_code LIKE 'SME-20260901-%'`;
+    await prisma.loanApplication.create({
+      data: {
+        applicationCode: `SME-20260901-${last + 1}`,
+        companyId: companies['0314567890'].id,
+        loanPurpose: 'Bổ sung vốn lưu động thu mua nguyên phụ liệu may mặc phục vụ đơn hàng quý 4',
+        loanType: LoanType.VAY_VON_LUU_DONG,
+        proposedAmount: 3500000000,
+        officialAmount: 3500000000,
+        approvedAmount: 3500000000,
+        loanTermMonths: 12,
+        interestRate: 8.5,
+        currentStage: StageCode.HOAN_TAT,
+        currentStatus: LoanStatus.APPROVED,
+        assignedTo: users['test_cbtd'].id,
+        isDocumentComplete: true,
+        supplementCount: 0,
+        createdAt: new Date('2026-09-01T08:30:00Z'),
+        completedAt: new Date('2026-09-03T16:00:00Z'),
+      },
+    });
+  }
 
   // Hồ sơ mẫu có lịch sử công đoạn và dự báo được dựng bởi `npm run seed:demo` (scripts/seed-demo.cjs), không tạo ở đây.
 

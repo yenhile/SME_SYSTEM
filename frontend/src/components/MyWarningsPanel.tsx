@@ -15,6 +15,7 @@ const MAX_ROWS = 5;
 export function MyWarningsPanel({ refreshKey, onSelectLoan }: { refreshKey: number; onSelectLoan: (loanId: string) => void }) {
   const [items, setItems] = useState<EarlyWarningItem[] | null>(null);
   const [error, setError] = useState('');
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,7 +42,7 @@ export function MyWarningsPanel({ refreshKey, onSelectLoan }: { refreshKey: numb
     {!error && items === null && <p className="mw-note" role="status">Đang tải…</p>}
     {!error && items !== null && urgent.length === 0 && <p className="mw-note">Hiện không có hồ sơ nào cần ưu tiên.</p>}
     {urgent.length > 0 && <ul className="mw-list">
-      {urgent.slice(0, MAX_ROWS).map(item => {
+      {(showAll ? urgent : urgent.slice(0, MAX_ROWS)).map(item => {
         const alert = alertDisplay(item.riskLevel, item.delayProbability, item.slaOverdue)!;
         const left = item.slaOverdue ? null : slaLeftText(item);
         const predictedAt = predictedAtText(item.predictedAt);
@@ -61,6 +62,8 @@ export function MyWarningsPanel({ refreshKey, onSelectLoan }: { refreshKey: numb
         </li>;
       })}
     </ul>}
-    {urgent.length > MAX_ROWS && <p className="mw-note mw-more">Còn {urgent.length - MAX_ROWS} hồ sơ khác trong danh sách bên dưới.</p>}
+    {urgent.length > MAX_ROWS && <button type="button" className="mw-more" aria-expanded={showAll} onClick={() => setShowAll(open => !open)}>
+      {showAll ? 'Thu gọn' : `Xem thêm ${urgent.length - MAX_ROWS} hồ sơ`}
+    </button>}
   </section>;
 }

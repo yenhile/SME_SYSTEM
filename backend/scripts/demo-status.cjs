@@ -8,13 +8,14 @@ require('reflect-metadata');
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
 const { stageSlaSummary } = require(path.resolve(__dirname, '..', 'dist', 'modules/workflow/sla/sla-policy'));
+const { demoCompanyWhere } = require('./demo-data.cjs');
 const prisma = new PrismaClient();
 const OPEN = ['RECEIVED', 'CHECKED', 'SUPPLEMENT_REQUIRED', 'PENDING_APPRAISAL'];
 const STALE_SHARE = 0.5;   // quá nửa số hồ sơ mở đã quá hạn thì coi là cũ
 
 async function main() {
   const loans = await prisma.loanApplication.findMany({
-    where: { currentStatus: { in: OPEN }, company: { taxCode: { startsWith: 'DEMO' } } },
+    where: { currentStatus: { in: OPEN }, company: demoCompanyWhere },
     select: { applicationCode: true, currentStage: true, stageHistories: { where: { exitedAt: null }, include: { pauses: true }, take: 1 } },
   });
   if (!loans.length) { console.log('Chưa có hồ sơ demo đang mở. Chạy: npm run demo:refresh'); return; }

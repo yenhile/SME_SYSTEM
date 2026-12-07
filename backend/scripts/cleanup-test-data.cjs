@@ -3,7 +3,7 @@
  *   npm run cleanup:test -- --apply thực hiện xóa
  *
  * Xóa: tài khoản cổng doanh nghiệp có email mo.phong.* hoặc dn.e2e.* (kèm đề nghị, tài liệu, lịch sử của chúng), mọi công ty có tên bắt đầu
- * "[MÔ PHỎNG]" cùng hồ sơ vay, dự báo, tờ trình gắn với chúng. KHÔNG đụng: bộ demo (`seed:demo`, mã số thuế DEMO*), tài khoản cán bộ,
+ * "[MÔ PHỎNG]" cùng hồ sơ vay, dự báo, tờ trình gắn với chúng. KHÔNG đụng: bộ demo (`seed:demo`, nhận diện theo scripts/demo-data.cjs), tài khoản cán bộ,
  * công ty mẫu của prisma:seed và mọi tài khoản cổng khác. Xóa theo sơ đồ khóa ngoại thật trong DB (dòng con trước, dòng cha sau).
  * Không chạy khi NODE_ENV=production. Nên sao lưu DB trước khi dùng --apply.
  * Tệp tải lên mồ côi và thư trong hộp thư nội bộ không thuộc phạm vi script này (xem docs/SME_KY_THUAT.md).

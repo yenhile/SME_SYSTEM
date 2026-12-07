@@ -157,3 +157,13 @@ test('E3: menu tài khoản không hiện mã nội bộ R6', async () => {
   const navbar = await readFile(new URL('../src/components/Navbar.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(navbar, /\(R6\)/);
 });
+
+test('a menu click opens the module in its default view, while the back button of a case keeps the list as it was', async () => {
+  const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /onTabChange=\{openModule\}/);
+  assert.match(app, /const openModule = \(next: Tab\) => \{\s*if \(!changeTab\(next\)\) return false;/);
+  assert.match(app, /setIntakeTarget\(null\);/);
+  assert.match(app, /setMenuVisit\(value => value \+ 1\);/);
+  assert.match(app, /<div key=\{menuVisit\} hidden=\{Boolean\(accountPage\)\}>/);
+  assert.match(app, /onBack=\{\(\) => changeTab\(tab\)\}/);
+});
