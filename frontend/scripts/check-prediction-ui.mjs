@@ -60,3 +60,22 @@ test('the officer panel keeps five rows and offers a button to show the rest ins
   assert.match(panel, /Thu gọn/);
   assert.doesNotMatch(panel, /trong danh sách bên dưới/);
 });
+
+test('assignments screen shows the shared alert wording with the overdue flag, not raw risk codes', async () => {
+  const source = await read('components/AssignmentsView.tsx');
+  assert.match(source, /alertDisplay\(latestPred\.riskLevel, latestPred\.delayProbability, !!loan\.slaSummary\?\.isOverdue\)/);
+  assert.doesNotMatch(source, /\{latestPred\.riskLevel\}/);
+});
+
+test('dashboards reload when a prediction is re-run from the loan popup', async () => {
+  const app = await read('App.tsx');
+  assert.match(app, /<DashboardView revision=\{revision\}/);
+  const view = await read('components/DashboardView.tsx');
+  assert.match(view, /<ManagerDashboard revision=\{revision\}/);
+  assert.match(view, /<ApproverDashboard revision=\{revision\}/);
+  const manager = await read('components/dashboard/ManagerDashboard.tsx');
+  assert.match(manager, /revision=\{revision \+ appRevision\}/);
+  const approver = await read('components/dashboard/ApproverDashboard.tsx');
+  assert.match(approver, /\[load, revision\]/);
+  assert.match(approver, /ApproverDashboard\(\{ onSelectLoan, revision = 0 \}/);
+});

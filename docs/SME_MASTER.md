@@ -1962,7 +1962,31 @@ Kịch bản kiểm chứng tự động `backend/scripts/verify-local-running-s
 
 **Mã dạng ngày — đã áp local:** backup `backups/local_sme_loan_pre_dated_codes_20261207_212259.dump`, diễn tập trên bản khôi phục, rồi chạy `backend/prisma/dated-loan-codes.sql`: đổi 207 mã và mã nhắc trong thông báo, mọi cột khác giữ nguyên; chạy lại không đổi thêm. 4 thông báo của hai hồ sơ không còn tồn tại (`SME-20`, `SME-23`) giữ chữ cũ. Kiểm chứng: backend 561/561, `check:document-codes` 22/22 (gồm 12 lần tạo đồng thời).
 
-**Còn lại:** cloud **chưa đổi**; khi triển khai backend mới lên cloud, hồ sơ tạo sau đó theo dạng ngày, hồ sơ cũ cần chạy cùng SQL. Ngoài phạm vi, chờ PO: câu "vượt SLA 112 giờ" trong khối ưu tiên dễ hiểu là trễ thêm 112 giờ.
+**Đã áp cloud (07/12, PO cho phép, sau merge PR #32):** backup CSV 27 bảng `backups/cloud_sme_pre_dated_codes_20261207_212854/`, diễn tập trên bản nạp lại, rồi chạy cùng SQL: 5 mã đổi (`SME-9` thành `SME-20261117-8003`), 399/399 mã dạng ngày, các cột khác của 27 bảng giữ nguyên. Frontend Vercel đã có bản mới.
+
+**Mã số thuế demo trên cloud (07/12, PO chọn phương án A):** backup `backups/cloud_sme_pre_demo_tax_20261207_213343/`, diễn tập trên bản nạp lại rồi chạy thật trong một transaction: 394 mã `DEMO…` thành `00…`; 19 tờ trình đang chờ quyết định được cập nhật mã số thuế trong căn cứ đã lưu và tính lại hash bằng `reportEvidence` của hệ thống (ngoại lệ một lần cho dữ liệu mô phỏng), 19/19 vẫn khớp căn cứ; cột khác của 27 bảng giữ nguyên. Căn cứ lịch sử của 7 tờ trình đã quyết định và 2 tờ trình chờ làm rõ vẫn ghi mã `DEMO…`.
+
+**Còn lại:** chưa xác nhận Render `sme-backend` chạy bản mới (nếu còn bản cũ và phát sinh mã `SME-n` thì chạy lại `dated-loan-codes.sql`). Ngoài phạm vi, chờ PO: câu "vượt SLA 112 giờ" trong khối ưu tiên dễ hiểu là trễ thêm 112 giờ.
+
+### Kiểm thử mức cảnh báo SLA và mã hồ sơ/MST — 09/12/2026 (local, chỉ kiểm, chưa sửa)
+
+Môi trường local; DB chỉ đọc bằng SELECT. Giao diện kiểm bằng trình duyệt thật với CBTD `nam.hoang` (11 hồ sơ) và Quản lý `nhung.nguyen` (35 hồ sơ đang xử lý). Lưu ý: khi bật backend, bộ quét dự báo tự ghi ~42 bản ghi mới lúc 21:58 (giờ VN), nên số liệu so ở dưới là bản mới nhất sau lần quét đó.
+
+| Mã | Tình huống | Mong đợi | Thực tế | Bằng chứng | Kết quả |
+|---|---|---|---|---|---|
+| MC-1 | Mức cảnh báo cùng hồ sơ, cùng lúc ở nhãn đầu hồ sơ, khung dự báo, danh sách, dashboard CBTD (`SME-20261207-8001` Tiếp nhận; `SME-20261118-8001` Chú ý; `SME-20261202-8001` và `SME-20261123-8001` Thẩm định Khẩn; `SME-20261125-8001` Quá hạn) | Cùng một mức và cùng xác suất ở mọi nơi, khớp bản ghi mới nhất | Khớp ở cả 5 hồ sơ (Bình thường 2,4%, Chú ý 40,0%, Khẩn 72,9%, Khẩn 77,8%, Quá hạn 100%) | Ảnh chụp chi tiết hồ sơ; truy vấn `delay_predictions` mới nhất | Đạt |
+| MC-2 | Dashboard QLCN: 22 hồ sơ chưa quá hạn so với DB | Mức khớp DB; Thẩm định không có Chú ý | 22/22 khớp mức và xác suất; KPI Khẩn 8 · Chú ý 2 · Bình thường 12; 3 hồ sơ Thẩm định xác suất 0,538 lưu Thấp, hiện Bình thường/không Chú ý | API `/dashboard/operations?pageSize=50` đối chiếu SELECT | Đạt |
+| MC-3 | Bấm "Chạy lại AI" (`SME-20261118-8001`, PO cho phép) rồi xem các nơi hiển thị | Mọi nơi cập nhật cùng một mức | Bản ghi mới 15:17Z vẫn Trung bình 0,3995, mức không đổi nên **chưa chứng minh được** nơi nào giữ mức cũ. Khung, nhãn đầu và danh sách đều Chú ý 40,0% | Truy vấn bản ghi mới; ảnh chụp | Chưa kết luận |
+| MC-4 | Màn "Điều chuyển & phân công" (QLCN) | Dùng cùng nhãn Bình thường / Chú ý / Khẩn / Quá hạn | Hiện mã thô `CAO (73%)`, `TRUNG_BINH (40%)`, `THAP (2%)`; hồ sơ quá hạn hiện `CAO (100%)` thay vì Quá hạn; Thẩm định không áp quy tắc bỏ Chú ý | Ảnh chụp màn phân công; `AssignmentsView.tsx:260-270` | **Lỗi, đã sửa 09/12** (xem dưới) |
+| MC-5 | Dashboard QLCN/Thẩm quyền mở popup rồi "Chạy lại AI" | Dashboard làm mới theo | Code: `App.tsx:235` không truyền `revision` cho `DashboardView`; `ManagerDashboard.tsx:20` dùng state `revision` riêng, `ApproverDashboard.tsx:34` chỉ tải một lần, nên có thể giữ mức cũ đến khi bấm Làm mới | Đọc code; chưa tái hiện lỗi cũ trên UI | Đã sửa 09/12, kiểm sau sửa (xem dưới) |
+| MD-1 | Mã hồ sơ trong DB | Toàn bộ dạng `SME-<ngày>-<số>`, số bắt đầu 8001, ngày khớp ngày tạo giờ VN | 207/207 đúng dạng; 0 mã cũ `SME-<số>`; 0 số nhỏ hơn 8001; 0 lệch ngày | SELECT trên `loan_applications` | Đạt |
+| MD-2 | MST công ty demo | 10 chữ số, mở đầu `00` | 200/210 công ty đúng. 10 công ty còn lại là seed gốc `0314567890`, `0316543210`, `0317891234`, `0319876543`, `0319876546` và 5 công ty `[MÔ PHỎNG]` `9954184810`, `9957203719`, `9957203726`, `9957203733`, `9957203740`; không thuộc 200 công ty demo, khớp ghi chú "10 công ty ngoài demo" ở mục trên. 7 trong 10 công ty có hồ sơ | SELECT trên `companies` | Đạt cho công ty demo; 10 công ty ngoài demo cần PO quyết định giữ hay đổi |
+| MD-3 | Cấp mã khi tạo mới tại quầy / cổng | Cùng `nextLoanCode` | Chỉ xác nhận qua code (`loan-applications.service.ts`, `portal.service.ts`) và bộ test của commit `7e87b35`; chưa tạo hồ sơ thật vì cần ghi dữ liệu | Đọc code | Chưa kiểm trên UI |
+
+**Chưa kiểm được:** Thẩm quyền chưa đăng nhập (màn thẩm định của vai trò này và dashboard Thẩm quyền); Tiếp nhận ở mức Khẩn không có hồ sơ nào của `nam.hoang` ngoài ca tạm dừng; MC-3/MC-5 cần hồ sơ đổi mức khi chạy lại AI; tạo hồ sơ mới tại quầy/cổng (MD-3).
+
+**Đã sửa MC-4, MC-5 (09/12, PO duyệt, chưa commit):** `AssignmentsView.tsx` dùng `alertDisplay` kèm cờ quá hạn (`Quá hạn`/`Khẩn`/`Chú ý`/`Bình thường`, bỏ mã thô); `App.tsx` truyền `revision` xuống `DashboardView`, `ManagerDashboard` cộng vào `revision` cục bộ (cả hai tab), `ApproverDashboard` tải lại theo `revision`. Admin và CBTD không đổi (không có nút Chạy lại AI).
+**Kiểm chứng:** test đỏ trước (2 ca mới trong `check-prediction-ui.mjs`), sau sửa 8/8; các gói `test:operations-dashboard`, `loan-list`, `sla-display`, `loan-detail`, `appraisal`, `navigation` đạt; `tsc -b` và build đạt. Trình duyệt Quản lý: màn phân công hiện Bình thường 12 · Chú ý 2 · Khẩn 8 · Quá hạn 13, không còn mã thô, khớp KPI dashboard; mở popup từ dashboard rồi Chạy lại AI thì dashboard gọi lại `/dashboard/operations` ngay (1 lần), ghi thêm 1 bản ghi dự báo cho `SME-20261118-8001` (lần 2 trong ngày, mức vẫn Chú ý). Chưa kiểm dashboard Thẩm quyền trên giao diện (chưa đăng nhập vai trò này; chỉ có test mã nguồn), chưa chạy backend `npm test` (không đổi backend). MC-3 vẫn chưa chứng minh được vì mức không đổi.
 
 ## 7. Quyết định PO và các ranh giới bất biến phải giữ
 

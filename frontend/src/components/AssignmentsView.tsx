@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { api, ApiError } from '../api/client';
 import { OfficerWorkload, LoanApplication } from '../types';
 import { Users, ArrowRightLeft, RefreshCw } from 'lucide-react';
-import { predictionLabel } from '../slaDisplay';
+import { alertDisplay, predictionLabel } from '../slaDisplay';
 import {AssignmentChangeRequestsView} from './AssignmentChangeRequestsView';
 import { useAuth } from '../context/AuthContext';
 
@@ -257,19 +257,14 @@ export const AssignmentsView: React.FC<{onOpenCase?:(subject:{type:'LOAN'|'PORTA
                     </td>
                     <td>{loan.assignedUser?.fullName || 'Chưa phân công'}</td>
                     <td>
-                      {latestPred ? (
-                        <span
-                          className={`badge ${
-                            latestPred.riskLevel === 'CAO'
-                              ? 'badge-soft-red'
-                              : latestPred.riskLevel === 'TRUNG_BINH'
-                              ? 'badge-soft-amber'
-                              : 'badge-soft-green'
-                          }`}
-                        >
-                          {latestPred.riskLevel} ({(latestPred.delayProbability * 100).toFixed(0)}%)
-                        </span>
-                      ) : (
+                      {latestPred && loan.predictionStatus !== 'INCOMPATIBLE_PA1' ? (() => {
+                        const alert = alertDisplay(latestPred.riskLevel, latestPred.delayProbability, !!loan.slaSummary?.isOverdue);
+                        return (
+                          <span className={`badge ${alert?.tone === 'red' ? 'badge-soft-red' : alert?.tone === 'amber' ? 'badge-soft-amber' : 'badge-soft-green'}`}>
+                            {alert?.label ?? latestPred.riskLevel} ({(latestPred.delayProbability * 100).toFixed(0)}%)
+                          </span>
+                        );
+                      })() : (
                         loan.predictionStatus === 'INCOMPATIBLE_PA1' ? predictionLabel(loan.predictionStatus) : '—'
                       )}
                     </td>

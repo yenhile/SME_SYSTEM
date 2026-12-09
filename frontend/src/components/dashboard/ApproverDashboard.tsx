@@ -17,7 +17,7 @@ const queueSlaChip = (loan: LoanApplication) => {
   return <Chip tone={view.tone}>{view.label}</Chip>;
 };
 
-export function ApproverDashboard({ onSelectLoan }: { onSelectLoan: (id: string) => void }) {
+export function ApproverDashboard({ onSelectLoan, revision = 0 }: { onSelectLoan: (id: string) => void; revision?: number }) {
   const [data, setData] = useState<ApproverDashboardData | null>(null);
   const [queue, setQueue] = useState<QueuePage | null>(null);
   const [page, setPage] = useState(1);
@@ -31,7 +31,7 @@ export function ApproverDashboard({ onSelectLoan }: { onSelectLoan: (id: string)
     } catch (err) { setError((err as Error).message); }
     finally { setLoading(false); }
   }, [page]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, revision]);
 
   const sla = slaStack(data ? [data.queueSla] : []);
   const trend = data?.decisionTrend ?? [];

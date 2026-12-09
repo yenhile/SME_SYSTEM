@@ -15,14 +15,14 @@ const EMPTY: OperationsFilters = { stage: '', officerId: '' };
 
 interface Props { onSelectLoan: (id: string) => void; onGoToAssignments?: () => void }
 
-export function ManagerDashboard({ onSelectLoan, onGoToAssignments }: Props) {
+export function ManagerDashboard({ onSelectLoan, onGoToAssignments, revision: appRevision = 0 }: Props & { revision?: number }) {
   const [tab, setTab] = useState<'now' | 'period'>('now');
   const [revision, setRevision] = useState(0);
   return <>
     <DashboardHeader title="Điều hành chi nhánh" loading={false} onRefresh={() => setRevision(r => r + 1)}
       actions={onGoToAssignments && <button type="button" className="btn btn-secondary" onClick={onGoToAssignments}>Điều phối cán bộ <ArrowRight size={14} aria-hidden="true" /></button>} />
     <DashboardTabs tabs={[['now', 'Vận hành hiện tại'], ['period', 'Báo cáo theo kỳ']]} value={tab} onChange={setTab} />
-    {tab === 'now' ? <ManagerNow revision={revision} onSelectLoan={onSelectLoan} onGoToAssignments={onGoToAssignments} /> : <ManagerPeriod revision={revision} />}
+    {tab === 'now' ? <ManagerNow revision={revision + appRevision} onSelectLoan={onSelectLoan} onGoToAssignments={onGoToAssignments} /> : <ManagerPeriod revision={revision + appRevision} />}
   </>;
 }
 
