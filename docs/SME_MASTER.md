@@ -1988,6 +1988,20 @@ Môi trường local; DB chỉ đọc bằng SELECT. Giao diện kiểm bằng t
 **Đã sửa MC-4, MC-5 (09/12, PO duyệt, chưa commit):** `AssignmentsView.tsx` dùng `alertDisplay` kèm cờ quá hạn (`Quá hạn`/`Khẩn`/`Chú ý`/`Bình thường`, bỏ mã thô); `App.tsx` truyền `revision` xuống `DashboardView`, `ManagerDashboard` cộng vào `revision` cục bộ (cả hai tab), `ApproverDashboard` tải lại theo `revision`. Admin và CBTD không đổi (không có nút Chạy lại AI).
 **Kiểm chứng:** test đỏ trước (2 ca mới trong `check-prediction-ui.mjs`), sau sửa 8/8; các gói `test:operations-dashboard`, `loan-list`, `sla-display`, `loan-detail`, `appraisal`, `navigation` đạt; `tsc -b` và build đạt. Trình duyệt Quản lý: màn phân công hiện Bình thường 12 · Chú ý 2 · Khẩn 8 · Quá hạn 13, không còn mã thô, khớp KPI dashboard; mở popup từ dashboard rồi Chạy lại AI thì dashboard gọi lại `/dashboard/operations` ngay (1 lần), ghi thêm 1 bản ghi dự báo cho `SME-20261118-8001` (lần 2 trong ngày, mức vẫn Chú ý). Chưa kiểm dashboard Thẩm quyền trên giao diện (chưa đăng nhập vai trò này; chỉ có test mã nguồn), chưa chạy backend `npm test` (không đổi backend). MC-3 vẫn chưa chứng minh được vì mức không đổi.
 
+**QC trên cloud — 09/12/2026 (PO cho phép Chạy lại AI, tạo 1 hồ sơ tại quầy, 1 đề nghị cổng):** cloud đã chạy bản có `85f65da`.
+
+| Mã | Kết quả thực tế | Kết quả |
+|---|---|---|
+| QC-1 | Màn phân công (QLCN): Quá hạn 36, Khẩn 1, Bình thường 8, không còn mã thô; khớp KPI dashboard | Đạt |
+| QC-2 | Chạy lại AI trong popup (`SME-20261119-8001`): dashboard QLCN gọi lại ngay; cùng Khẩn 86,9% (mức không đổi) | Đạt |
+| QC-3 | Dashboard Thẩm quyền (`ha.le`) khớp danh sách; Chạy lại ở `SME-20261012-8003` hiện Quá hạn 100,0%, quay về dashboard tải lại đúng | Đạt |
+| QC-4 | Tạo tại quầy cấp `SME-20261209-8001`; cloud 400/400 mã dạng ngày, 0 số dưới 8001 | Đạt |
+| QC-5 | Đăng ký DN bằng hộp thư tạm, xác minh email, lưu nháp cấp `DN-29` (25/25 mã `DN-n` đúng dạng). Chưa gửi/tiếp nhận nên chưa xem mã SME từ cổng | Đạt cho `DN-n` |
+
+Cloud có 6 công ty MST ngoài dạng `00…` (5 seed gốc `03…` và `9990000001`), không thuộc công ty demo; 36/45 hồ sơ mở quá hạn là dữ liệu demo cũ, không phải lỗi.
+
+**Đã xóa dữ liệu thử trên cloud (PO duyệt):** đề nghị `DN-29`, tài khoản DN thử, hồ sơ `SME-20261209-8001` và công ty `0099999901`; backup `backups/cloud_sme_pre_qc_cleanup_20261209/`, chạy thử rollback rồi chạy thật trong một transaction có kiểm số dòng (6 bảng, mỗi bảng 1 dòng; 21 bảng còn lại không đổi; cloud về 399 hồ sơ). Sequence `DN-n` không đặt lại (nhảy qua 29). Giữ 3 bản ghi dự báo của Chạy lại AI trên hồ sơ thật.
+
 ## 7. Quyết định PO và các ranh giới bất biến phải giữ
 
 Toàn bộ quá trình phát triển và vận hành hệ thống SME Loan Workflow phải tuân thủ nghiêm ngặt các quyết định có hiệu lực của PO:
