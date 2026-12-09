@@ -232,7 +232,7 @@ function Workspace() {
         {caseRef && <OfficerCaseWorkspace key={caseRef} reference={caseRef} refreshKey={revision} onBack={() => changeTab(tab)} onResolved={showCaseCode} onDirtyChange={markCaseDirty} />}
         {!appraisalRef && !caseRef && activeTab === 'appraisal' && <AppraisalQueue refreshKey={revision} onSelectLoan={openLoan} />}
         {!appraisalRef && activeTab === 'companies' && <CompaniesView />}
-        {!appraisalRef && activeTab === 'dashboard' && <DashboardView onSelectLoan={openLoan} onOpenTab={next => { if (canOpenTab(next, activeRole)) setTab(next); }} onGoToAssignments={activeRole === 'QUAN_LY' ? () => setTab('assignments') : undefined} />}
+        {!appraisalRef && activeTab === 'dashboard' && <DashboardView revision={revision} onSelectLoan={openLoan} onOpenTab={next => { if (canOpenTab(next, activeRole)) setTab(next); }} onGoToAssignments={activeRole === 'QUAN_LY' ? () => setTab('assignments') : undefined} />}
         {activeTab === 'assignments' && <AssignmentsView onOpenCase={openCase} />}
         {activeTab === 'users' && <AdminView section="users" />}
         {activeTab === 'settings' && <AdminView section="settings" />}
