@@ -28,7 +28,7 @@ function fixture({loan={},supplements,history,portal=null,mailer}={}) {
   const prisma={$transaction:async fn=>fn(tx),portalRequest:{findUnique:async()=>portal}};
   const prediction={predictForApplication:async()=>{state.predicted++;}};
   const service=new WorkflowService(withCoordination(prisma),prediction,mailer??{sendDecisionResult:async(...args)=>{state.mails.push(args);}});
-  return {state,close:(dto,user=manager)=>service.closeOverdueSupplement('loan1',dto,user,NOW)};
+  return {state,close:(dto,user=manager,now=NOW)=>service.closeOverdueSupplement('loan1',dto,user,now)};
 }
 const rejects=async(promise,status)=>assert.rejects(promise,e=>e.getStatus()===status);
 
@@ -159,4 +159,12 @@ test("hồ sơ tại quầy không gửi email; gửi email lỗi vẫn giữ h�
   const broken=fixture({loan:{assignedTo:"cbtd",applicationCode:"SME-9"},portal:{reference:"DN-29",account:{email:"dn@example.test"}},mailer:{sendDecisionResult:async()=>{throw new Error("brevo down");}}});
   const result=await broken.close({reason:"x"});await settle();await settle();
   assert.equal(result.currentStatus,"CLOSED_TIMEOUT");
+});
+
+test('a loan whose day 10 is a public holiday can only be closed from the next working day',async()=>{
+  const {state,close}=fixture({supplements:[{id:'s1',status:'PENDING',requestedAt:new Date('2026-12-22T10:00:00+07:00'),deadlineAt:null}]});
+  for(const now of ['2027-01-01T10:00:00+07:00','2027-01-04T09:59:00+07:00']) await rejects(close({reason:'x'},manager,new Date(now)),400);
+  assert.equal(state.loanUpdates.length,0);
+  await close({reason:'x'},manager,new Date('2027-01-04T10:00:00+07:00'));
+  assert.equal(state.loanUpdates[0].currentStatus,'CLOSED_TIMEOUT');
 });

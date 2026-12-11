@@ -77,6 +77,19 @@ const dateKeyOf = (ms: number): string => new Date(ms + VN_OFFSET_MS).toISOStrin
 const midnightUtcMs = (dateKey: string): number => Date.parse(`${dateKey}T00:00:00Z`) - VN_OFFSET_MS;
 const weekdayOf = (dateKey: string): number => new Date(`${dateKey}T00:00:00Z`).getUTCDay();
 
+/** Ngày (giờ Việt Nam) của `at` có nằm trong kỳ bao phủ của lịch không. */
+export function isDateCovered(at: Date, calendar: SlaCalendar): boolean {
+  const key = dateKeyOf(at.getTime());
+  return key >= calendar.coverageFrom && key <= calendar.coverageTo;
+}
+
+/** Ngày (giờ Việt Nam) của `at` là Thứ Bảy, Chủ nhật hoặc ngày nghỉ đã khai trong lịch; ngoài kỳ bao phủ chỉ biết cuối tuần. */
+export function isNonWorkingDate(at: Date, calendar: SlaCalendar): boolean {
+  const key = dateKeyOf(at.getTime());
+  const weekday = weekdayOf(key);
+  return weekday === 0 || weekday === 6 || calendar.holidays.includes(key);
+}
+
 type Segment = [number, number];
 
 function mergeSegments(segments: Segment[]): Segment[] {

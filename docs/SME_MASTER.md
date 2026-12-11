@@ -108,7 +108,7 @@ flowchart TD
 2. **Tiếp nhận không tự chuyển `CHECKED`:**
    Khi CBTD bấm "Tiếp nhận", hệ thống tạo khoản vay `LoanApplication` ở công đoạn `TIEP_NHAN` với trạng thái ban đầu là `RECEIVED`. Trạng thái này tuyệt đối **không tự động chuyển sang `CHECKED`**. CBTD phụ trách phải trực tiếp đối soát lại toàn bộ hồ sơ trong môi trường nội bộ, cập nhật hạn mức chính thức và chủ động bấm nút "Xác nhận hồ sơ đầy đủ" (`checkDocuments`) thì hồ sơ mới đạt trạng thái `CHECKED`.
 3. **Đóng quá hạn là nhánh ngoại lệ đặc biệt:**
-   Đóng quá hạn bổ sung chứng từ (`CLOSED_TIMEOUT`) là nghiệp vụ ngoại lệ dành riêng cho Quản lý chi nhánh (`QUAN_LY`) theo quy định DEC-02 / TK-08. Thao tác chỉ được phép khi: hồ sơ đang ở trạng thái `SUPPLEMENT_REQUIRED`, đã quá hạn 10 ngày lịch (giờ Việt Nam UTC+7, mốc cuối tuần dời sang thứ Hai), doanh nghiệp chưa gửi đủ chứng từ, và QLCN phải độc lập hoàn toàn theo quy tắc D4-04 (`assignedTo !== user.id && intakeOfficerId !== user.id`). Đây không phải quy trình tự động của hệ thống hay của CBTD/Thẩm quyền.
+   Đóng quá hạn bổ sung chứng từ (`CLOSED_TIMEOUT`) là nghiệp vụ ngoại lệ dành riêng cho Quản lý chi nhánh (`QUAN_LY`) theo quy định DEC-02 / TK-08. Thao tác chỉ được phép khi: hồ sơ đang ở trạng thái `SUPPLEMENT_REQUIRED`, đã quá hạn 10 ngày lịch (giờ Việt Nam UTC+7, mốc trùng cuối tuần hoặc ngày nghỉ lễ dời sang ngày làm việc kế tiếp), doanh nghiệp chưa gửi đủ chứng từ, và QLCN phải độc lập hoàn toàn theo quy tắc D4-04 (`assignedTo !== user.id && intakeOfficerId !== user.id`). Đây không phải quy trình tự động của hệ thống hay của CBTD/Thẩm quyền.
 4. **Machine Learning chỉ cảnh báo nguy cơ trễ SLA, không quyết định tín dụng:**
    Mô hình ML tích hợp trong hệ thống chỉ có một nhiệm vụ duy nhất: phân tích các thuộc tính vận hành để dự báo xác suất và nguyên nhân hồ sơ có thể bị **trễ hạn xử lý công đoạn (SLA delay risk)** nhằm hỗ trợ cán bộ chủ động điều phối. Mô hình tuyệt đối **không chấm điểm tín dụng, không đánh giá khả năng trả nợ và không thay thế quyết định phê duyệt/từ chối của con người**.
 
@@ -1170,7 +1170,7 @@ Khuyến nghị của Lead PO: **B kèm A**, chặn cứng ngoài khung (không 
 - Từ 01/01/2027 không mở được công đoạn mới; công đoạn còn mở qua 31/12/2026 không chuyển bước được, kể cả khi thêm lịch sau vì công đoạn giữ phiên bản lịch từ lúc mở. Cần phương án lịch 2027 trước cuối năm nếu chạy tiếp.
 - `seed.js` tìm hồ sơ mẫu theo mã cũ, trong khi `public` đã đánh lại mã thành `SME-1`, `SME-2`, `SME-3`; chạy lại seed trên `public` có thể tạo thêm hồ sơ mẫu.
 
-**Backlog:** hạn bổ sung trùng ngày lễ; đo thời gian đề nghị chờ tiếp nhận; cảnh báo sớm 80%; báo cáo số lần bổ sung để phát hiện lạm dụng tạm dừng.
+**Backlog:** đo thời gian đề nghị chờ tiếp nhận; cảnh báo sớm 80%; báo cáo số lần bổ sung để phát hiện lạm dụng tạm dừng.
 
 ---
 
@@ -2002,6 +2002,13 @@ Cloud có 6 công ty MST ngoài dạng `00…` (5 seed gốc `03…` và `999000
 
 **Đã xóa dữ liệu thử trên cloud (PO duyệt):** đề nghị `DN-29`, tài khoản DN thử, hồ sơ `SME-20261209-8001` và công ty `0099999901`; backup `backups/cloud_sme_pre_qc_cleanup_20261209/`, chạy thử rollback rồi chạy thật trong một transaction có kiểm số dòng (6 bảng, mỗi bảng 1 dòng; 21 bảng còn lại không đổi; cloud về 399 hồ sơ). Sequence `DN-n` không đặt lại (nhảy qua 29). Giữ 3 bản ghi dự báo của Chạy lại AI trên hồ sơ thật.
 
+### Hạn bổ sung trùng ngày nghỉ lễ — 11/12/2026 (PO duyệt phương án A, chờ PO merge PR)
+
+- **Quy tắc:** ngày 5 và ngày 10 tính độc lập từ lúc gửi yêu cầu, theo ngày lịch; mốc trùng cuối tuần hoặc ngày nghỉ lễ dời sang ngày làm việc kế tiếp, giữ nguyên giờ. Ngày lễ nằm giữa kỳ không cộng thêm. Yêu cầu có `deadlineAt` ghi sẵn giữ nguyên. Hai mốc trùng nhau thì chỉ báo quá hạn.
+- **Thực hiện:** `supplement-deadlines.ts` dùng danh sách ngày nghỉ của lịch SLA v2; scheduler, Dashboard và điều kiện đóng hồ sơ dùng chung kết quả. Hạn ngoài kỳ lịch (sau 31/01/2027) chỉ dời cuối tuần và ghi cảnh báo vào log. Không đổi DB, frontend, SLA ngân hàng, ML.
+- **Kiểm chứng:** 9 test đỏ trước khi sửa; sau khi sửa backend 573/573 đạt.
+- **Còn lại:** chưa lên cloud; backend local đang chạy cần khởi động lại để nhận bản mới. Giới hạn: không phát hiện được ngày lễ bị khai thiếu trong kỳ lịch.
+
 ## 7. Quyết định PO và các ranh giới bất biến phải giữ
 
 Toàn bộ quá trình phát triển và vận hành hệ thống SME Loan Workflow phải tuân thủ nghiêm ngặt các quyết định có hiệu lực của PO:
@@ -2009,7 +2016,7 @@ Toàn bộ quá trình phát triển và vận hành hệ thống SME Loan Workf
 | Mã quyết định | Nội dung quyết định còn hiệu lực | Ranh giới bất biến bắt buộc phải giữ |
 |---|---|---|
 | **DEC-01** | Vận hành trong phạm vi một chi nhánh; phân quyền theo vai trò (`RoleCode`) và quan hệ sở hữu đối tượng hồ sơ. | Không mở rộng sang nhiều chi nhánh hoặc tạo thêm các cấp phê duyệt mới ngoài phạm vi đã duyệt. |
-| **DEC-02 / TK-07 / TK-08** | Quy tắc nhắc hạn bổ sung ngày 5, đánh dấu quá hạn ngày 10; tính theo ngày lịch giờ Việt Nam (UTC+7), mốc rơi vào cuối tuần dời sang thứ Hai kế tiếp; Quản lý chi nhánh đóng thủ công khi đủ điều kiện. | Không tự động đóng hồ sơ bằng cron job; không tùy tiện gia hạn hạn chót; QLCN đóng quá hạn phải tuân thủ nghiêm Maker-Checker D4-04. |
+| **DEC-02 / TK-07 / TK-08** | Quy tắc nhắc hạn bổ sung ngày 5, đánh dấu quá hạn ngày 10; tính theo ngày lịch giờ Việt Nam (UTC+7), mốc rơi vào cuối tuần hoặc ngày nghỉ lễ đã khai trong lịch SLA dời sang ngày làm việc kế tiếp (PO duyệt bổ sung ngày lễ 11/12/2026); Quản lý chi nhánh đóng thủ công khi đủ điều kiện. | Không tự động đóng hồ sơ bằng cron job; không tùy tiện gia hạn hạn chót; QLCN đóng quá hạn phải tuân thủ nghiêm Maker-Checker D4-04. |
 | **DEC-03** (PO đổi 16/11/2026) | Email Portal gửi thật qua Brevo API khi `MAIL_PROVIDER=brevo` (bắt buộc ở production); seed/E2E/kiểm thử tự động dùng `MAIL_PROVIDER=local` (Dev Mailbox port 1025/8025). | Kiểm thử tự động không gửi ra Internet; không đưa API key/credential vào mã nguồn, tài liệu hoặc evidence. |
 | **DEC-04** | Dữ liệu kiểm thử là dữ liệu tổng hợp giả lập; Machine Learning chỉ cảnh báo nguy cơ trễ SLA công đoạn. | Không dùng ML để chấm điểm tín dụng hoặc tự động phê duyệt/từ chối; không tự ý huấn luyện lại mô hình ngoài phạm vi giao việc. |
 | **V0-A – V4-A** | Chuẩn hóa Cổng Portal V2: khai báo năm tài chính hoàn thành, liên kết nguồn doanh thu năm, cam kết đại diện pháp luật, checklist điều kiện, không tự ý ghi đè Company dùng chung. | Không đồng nhất việc DN nộp đủ tệp với việc ngân hàng kiểm tra đạt; khác biệt Company phải qua đối soát riêng. |
