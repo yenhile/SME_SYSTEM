@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 require('reflect-metadata');
-const {reminderAt,overdueAt}=require('../dist/modules/supplements/supplement-deadlines');
+const {reminderAt,overdueAt,isCalendarCovered}=require('../dist/modules/supplements/supplement-deadlines');
 const {SupplementRemindersService}=require('../dist/modules/supplements/supplement-reminders.service');
 const {NotificationsService}=require('../dist/modules/notifications/notifications.service');
 
@@ -148,4 +148,70 @@ test('notification list exposes applicationId next to requestId',async()=>{
   const prisma={internalNotification:{findMany:async q=>{select=q.select;return[];},count:async()=>0}};
   await new NotificationsService(prisma).list('staff');
   assert.equal(select.applicationId,true);assert.equal(select.requestId,true);
+});
+
+// Mốc trùng ngày nghỉ lễ: dời sang ngày làm việc kế tiếp, giữ nguyên giờ trong ngày.
+const vn=text=>new Date(`${text}:00+07:00`);
+test('a milestone on a public holiday moves to the next working day, same time of day',()=>{
+  assert.equal(iso(overdueAt(vn('2026-12-22T10:00'))),iso(vn('2027-01-04T10:00'))); // Fri 01/01/2027 -> Mon 04/01
+  assert.equal(iso(reminderAt(vn('2026-12-27T10:00'))),iso(vn('2027-01-04T10:00')));
+  assert.equal(iso(overdueAt(vn('2026-11-14T10:00'))),iso(vn('2026-11-25T10:00'))); // Tue 24/11 -> Wed 25/11
+});
+test('a weekend milestone whose Monday is a holiday keeps moving',()=>{
+  for(const day of ['15','16','17']) assert.equal(iso(overdueAt(vn(`2026-04-${day}T10:00`))),iso(vn('2026-04-28T10:00'))); // 25, 26, 27/04 -> 28/04
+});
+test('a milestone inside a long holiday moves past the whole block',()=>{
+  assert.equal(iso(overdueAt(vn('2026-02-06T10:00'))),iso(vn('2026-02-23T10:00'))); // Mon 16/02 -> Mon 23/02
+  assert.equal(iso(overdueAt(vn('2026-04-20T10:00'))),iso(vn('2026-05-04T10:00'))); // Thu 30/04 -> Mon 04/05
+});
+test('a holiday between the request and the milestone adds no day',()=>{
+  const requestedAt=vn('2026-11-20T10:00'); // 24/11 is a holiday in between
+  assert.equal(iso(reminderAt(requestedAt)),iso(vn('2026-11-25T10:00')));
+  assert.equal(iso(overdueAt(requestedAt)),iso(vn('2026-11-30T10:00')));
+});
+test('day 10 is counted from the request, not from a postponed reminder',()=>{
+  const requestedAt=vn('2026-12-27T10:00'); // reminder 01/01 -> 04/01, day 10 stays Wed 06/01
+  assert.equal(iso(overdueAt(requestedAt)),iso(vn('2027-01-06T10:00')));
+});
+test('the holiday is judged by the Vietnamese date, not UTC',()=>{
+  assert.equal(iso(overdueAt(vn('2026-12-22T00:30'))),iso(vn('2027-01-04T00:30'))); // 01/01 00:30 VN is 31/12 in UTC
+  assert.equal(iso(overdueAt(vn('2026-12-21T23:30'))),iso(vn('2026-12-31T23:30')));
+});
+test('both milestones landing on the same day raise only the overdue one',()=>{
+  const requestedAt=vn('2026-02-11T10:00'); // day 5 and day 10 both move to 23/02
+  assert.equal(reminderAt(requestedAt),null);
+  assert.equal(iso(overdueAt(requestedAt)),iso(vn('2026-02-23T10:00')));
+});
+test('an explicit deadline on a holiday is kept as entered',()=>{
+  const deadline=vn('2027-01-01T10:00');
+  assert.equal(iso(overdueAt(vn('2026-12-22T10:00'),deadline)),iso(deadline));
+});
+test('a milestone outside the calendar falls back to weekends only and is reported as not covered',()=>{
+  assert.equal(iso(overdueAt(vn('2027-01-28T10:00'))),iso(vn('2027-02-08T10:00'))); // Sun 07/02 -> Mon 08/02
+  assert.equal(isCalendarCovered(vn('2027-01-31T23:59')),true);
+  assert.equal(isCalendarCovered(vn('2027-02-01T00:00')),false);
+  assert.equal(isCalendarCovered(vn('2025-12-31T23:59')),false);
+});
+test('nothing is sent or marked on the holiday; the next working day does it exactly once',async()=>{
+  const overdue=fixture([row({requestedAt:vn('2026-12-22T07:30'),reminderSentAt:vn('2026-12-28T08:00'),reminderEmailSentAt:vn('2026-12-28T08:00')})]);
+  for(const day of ['2027-01-01','2027-01-02','2027-01-03']) assert.deepEqual(await overdue.service.scan(vn(`${day}T08:00`)),{reminded:0,overdue:0});
+  assert.equal(overdue.state.notices.length,0);
+  assert.deepEqual(await overdue.service.scan(vn('2027-01-04T08:00')),{reminded:0,overdue:1});
+  assert.deepEqual(await overdue.service.scan(vn('2027-01-04T08:30')),{reminded:0,overdue:0});
+  assert.equal(overdue.state.notices.length,1);
+  const reminded=fixture([row({requestedAt:vn('2026-12-27T07:30')})]);
+  assert.deepEqual(await reminded.service.scan(vn('2027-01-01T08:00')),{reminded:0,overdue:0});
+  assert.equal(reminded.state.emails.length,0);
+  assert.deepEqual(await reminded.service.scan(vn('2027-01-04T08:00')),{reminded:1,overdue:0});
+  await reminded.service.scan(vn('2027-01-05T08:00'));
+  assert.equal(reminded.state.emails.length,1);assert.equal(reminded.state.notices.length,1);
+});
+test('a scan warns once when pending milestones fall outside the holiday calendar',async()=>{
+  const warnings=rows=>{const f=fixture(rows),list=[];f.service.logger.warn=message=>list.push(message);return{...f,list};};
+  const outside=warnings([row({id:'a',requestedAt:vn('2027-01-28T10:00')}),row({id:'b',requestedAt:vn('2027-01-27T10:00')})]);
+  await outside.service.scan(vn('2027-01-29T08:00'));
+  assert.equal(outside.list.length,1);assert.match(outside.list[0],/2 yêu cầu.*lịch nghỉ/i);
+  const inside=warnings([row({requestedAt:vn('2026-12-22T10:00')}),row({requestedAt:vn('2027-01-28T10:00'),deadlineAt:vn('2027-03-01T10:00')})]);
+  await inside.service.scan(vn('2026-12-23T08:00'));
+  assert.equal(inside.list.length,0);
 });

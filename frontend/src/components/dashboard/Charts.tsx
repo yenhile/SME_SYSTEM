@@ -137,23 +137,62 @@ export function ColumnChart({ categories, series, values, height = 240, unit = '
   </div>;
 }
 
+const BAR_FONT_PX = 12;
+const MIN_BAR_W = 120;
+let measureContext: CanvasRenderingContext2D | null = null;
+
+/** Đo bề rộng chữ 12px (cỡ của .viz-label và .viz-value) theo font thực tế, đo lại khi webfont tải xong. */
+function useTextMeasure(ref: React.RefObject<HTMLElement>) {
+  const [, setFontsReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    document.fonts?.ready.then(() => { if (active) setFontsReady(true); });
+    return () => { active = false; };
+  }, []);
+  return (text: string, weight: number) => {
+    measureContext ??= document.createElement('canvas').getContext('2d');
+    if (!measureContext) return text.length * BAR_FONT_PX * 0.6;
+    const family = ref.current ? getComputedStyle(ref.current).fontFamily : 'sans-serif';
+    measureContext.font = `${weight} ${BAR_FONT_PX}px ${family}`;
+    return Math.ceil(measureContext.measureText(text).width);
+  };
+}
+
+function fitText(text: string, maxWidth: number, measure: (text: string) => number) {
+  if (measure(text) <= maxWidth) return text;
+  let end = text.length - 1;
+  while (end > 1 && measure(`${text.slice(0, end)}…`) > maxWidth) end -= 1;
+  return `${text.slice(0, end).trimEnd()}…`;
+}
+
 interface BarProps { rows: string[]; series: ChartSeries[]; values: number[][]; unit?: string; onSelect?: (index: number) => void; valueText?: (index: number) => string }
 
 /** Thanh ngang (chồng khi nhiều chuỗi), dùng khi nhãn dài như tên cán bộ. */
 export function BarChart({ rows, series, values, unit = 'hồ sơ', onSelect, valueText }: BarProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<TooltipState | null>(null);
-  const labelW = Math.min(160, Math.max(90, width * 0.32));
-  const rowH = 34;
-  const height = rows.length * rowH + 8;
+  const measure = useTextMeasure(ref);
   const totals = rows.map((_, r) => series.reduce((sum, _s, s) => sum + (values[s]?.[r] ?? 0), 0));
   const max = Math.max(1, ...totals);
-  const plotW = Math.max(0, width - labelW - 44);
+  const valueOf = (r: number) => valueText ? valueText(r) : String(totals[r]);
+  const valueW = Math.max(44, ...rows.map((_, r) => measure(valueOf(r), 600) + 10));
+  const labelNeed = Math.max(0, ...rows.map(label => measure(label, 400) + 10));
+  const sideLabelW = Math.min(200, Math.max(Math.min(160, Math.max(90, width * 0.32)), labelNeed));
+  // Hẹp quá thì đưa nhãn lên dòng riêng để thanh còn đủ dài mà so sánh.
+  const stacked = width - sideLabelW - valueW < MIN_BAR_W;
+  const labelW = stacked ? 0 : sideLabelW;
+  const labelH = stacked ? 18 : 0;
+  const labelMax = stacked ? width : labelW - 8;
+  const rowH = 34 + labelH;
+  const height = rows.length * rowH + 8;
+  const plotW = Math.max(0, width - labelW - valueW);
   return <div className="viz-plot" ref={ref} onMouseLeave={() => setTip(null)}>
     {width > 0 && <svg width={width} height={height} role="img" aria-label={rows.map((r, i) => `${r}: ${totals[i]} ${unit}`).join('; ')}>
       {rows.map((label, r) => {
         let acc = 0;
         const yTop = r * rowH + 8;
+        const barY = yTop + labelH;
+        const shown = fitText(label, labelMax, text => measure(text, 400));
         const show = (event: React.MouseEvent | React.FocusEvent) => {
           const box = (event.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect();
           const target = (event.currentTarget as SVGElement).getBoundingClientRect();
@@ -164,17 +203,17 @@ export function BarChart({ rows, series, values, unit = 'hồ sơ', onSelect, va
           onMouseEnter={show} onFocus={show} onBlur={() => setTip(null)}
           onClick={onSelect ? () => onSelect(r) : undefined} onKeyDown={onSelect ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(r); } } : undefined}>
           <rect x={0} y={yTop - 4} width={width} height={rowH} fill="transparent" />
-          <text x={labelW - 8} y={yTop + 10} textAnchor="end" dominantBaseline="middle" className="viz-label">{label.length > 22 ? `${label.slice(0, 21)}…` : label}<title>{label}</title></text>
-          <rect x={labelW} y={yTop + 2} width={plotW} height={16} rx={3} className="viz-track" />
+          <text x={stacked ? 0 : labelW - 8} y={yTop + (stacked ? 6 : 10)} textAnchor={stacked ? 'start' : 'end'} dominantBaseline="middle" className="viz-label">{shown}<title>{label}</title></text>
+          <rect x={labelW} y={barY + 2} width={plotW} height={16} rx={3} className="viz-track" />
           {series.map((s, i) => {
             const v = values[i]?.[r] ?? 0;
             if (!v) return null;
             const x = labelW + (acc / max) * plotW;
             const w = (v / max) * plotW;
             acc += v;
-            return <rect key={s.key} x={x} y={yTop + 2} width={Math.max(2, w - 2)} height={16} rx={3} fill={s.color} className="viz-mark" />;
+            return <rect key={s.key} x={x} y={barY + 2} width={Math.max(2, w - 2)} height={16} rx={3} fill={s.color} className="viz-mark" />;
           })}
-          <text x={labelW + (totals[r] / max) * plotW + 6} y={yTop + 10} dominantBaseline="middle" className="viz-value">{valueText ? valueText(r) : totals[r]}</text>
+          <text x={labelW + (totals[r] / max) * plotW + 6} y={barY + 10} dominantBaseline="middle" className="viz-value">{valueOf(r)}</text>
         </g>;
       })}
     </svg>}

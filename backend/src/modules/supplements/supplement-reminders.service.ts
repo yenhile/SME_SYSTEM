@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { LoanStatus, SupplementStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma.service';
 import { PortalMailer } from '../portal/portal.mailer';
-import { overdueAt, reminderAt } from './supplement-deadlines';
+import { isCalendarCovered, overdueAt, reminderAt } from './supplement-deadlines';
 import { waitingOn } from './portal-supplement';
 
 const DEFAULT_SCAN_HOUR = 8;
@@ -91,12 +91,15 @@ export class SupplementRemindersService implements OnModuleInit, OnModuleDestroy
       },
     });
     const result = { reminded: 0, overdue: 0 };
+    let uncovered = 0;
     for (const row of rows) {
       try {
         if (row.overdueAt) continue;
         // Doanh nghiệp đã gửi đủ và đang chờ ngân hàng kiểm tra: không nhắc thiếu, không đánh dấu quá hạn. Hạn gốc không bị reset.
         if (waitingOn(row) === 'BANK') continue;
-        if (now >= overdueAt(row.requestedAt, row.deadlineAt)) {
+        const dueAt = overdueAt(row.requestedAt, row.deadlineAt);
+        if (!row.deadlineAt && !isCalendarCovered(dueAt)) uncovered++;
+        if (now >= dueAt) {
           if (await this.markOverdue(row, now)) result.overdue++;
           continue;
         }
@@ -106,6 +109,7 @@ export class SupplementRemindersService implements OnModuleInit, OnModuleDestroy
         this.logger.error(`Xử lý yêu cầu bổ sung ${row.id} thất bại: ${(error as Error).message}`);
       }
     }
+    if (uncovered) this.logger.warn(`${uncovered} yêu cầu bổ sung có hạn nằm ngoài lịch nghỉ đã khai; hạn mới chỉ dời theo cuối tuần. Cần bổ sung lịch nghỉ kế tiếp.`);
     return result;
   }
 
