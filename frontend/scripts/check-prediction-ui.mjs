@@ -16,7 +16,7 @@ test('every place that shows a prediction uses the shared alert wording instead 
   for (const file of ['components/dashboard/DashboardKit.tsx', 'components/LoanTable.tsx', 'components/LoanDetailModal.tsx', 'components/AppraisalWorkspace.tsx', 'components/OfficerCaseWorkspace.tsx']) {
     const source = await read(file);
     assert.doesNotMatch(source, /riskLabel/, `${file} still uses the old risk label`);
-    assert.match(source, /alertDisplay|predictionHeadline|mlCellView/, `${file} does not use the shared alert helpers`);
+    assert.match(source, /alertDisplay|predictionHeadline|mlCellView|riskView/, `${file} does not use the shared alert helpers`);
   }
 });
 

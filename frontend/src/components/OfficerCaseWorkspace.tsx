@@ -4,7 +4,7 @@ import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { debtToEquityText, loanTypeLabel, moneyText, type AppraisalReportView } from '../appraisalWorkspace';
 import { LEAVE_WARNING, officerAccess } from '../officerCase';
-import { predictionLabel, slaDeadlineCell, slaSummaryText, predictionHeadline } from '../slaDisplay';
+import { riskView, slaDeadlineCell, slaSummaryText } from '../slaDisplay';
 import type { PortalFormConfig } from '../portal/model';
 import type { LoanApplication } from '../types';
 import { AppraisalEvidenceTabs, type EvidenceTab } from './AppraisalEvidenceTabs';
@@ -151,9 +151,9 @@ export function OfficerCaseWorkspace({ reference, refreshKey, onBack, onResolved
   const access = officerAccess(loan, report, user?.id);
   const deadline = slaDeadlineCell(access.finished ? null : loan.slaSummary);
   const prediction = loan.delayPredictions?.[0];
-  const hasPrediction = Boolean(prediction) && loan.predictionStatus !== 'INCOMPATIBLE_PA1';
+  const risk = riskView(loan);
   let reasons: string[] = [];
-  if (hasPrediction && prediction?.topReasonsJson) {
+  if (risk.showReasons && prediction?.topReasonsJson) {
     try { reasons = JSON.parse(prediction.topReasonsJson); } catch { reasons = [prediction.topReasonsJson]; }
   }
   const capital = Number(loan.company.charterCapital);
@@ -275,7 +275,7 @@ export function OfficerCaseWorkspace({ reference, refreshKey, onBack, onResolved
           {overLimit && <p className="aw-alert aw-alert-danger">Vượt hạn mức chi nhánh (tối đa 10 tỷ).</p>}
           <div className="aw-risk">
             <span className="aw-label">Nguy cơ trễ SLA</span>
-            <strong>{hasPrediction && prediction ? predictionHeadline(prediction) : predictionLabel(loan.predictionStatus)}</strong>
+            <strong>{risk.text}</strong>
             {reasons.length > 0 && <ul>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
             <p className="aw-hint">Chỉ cảnh báo nguy cơ trễ hạn xử lý, không phải đánh giá tín dụng.</p>
           </div>

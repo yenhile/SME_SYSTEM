@@ -30,14 +30,21 @@ test('an active tab that has disappeared falls back to the decision tab', () => 
 });
 
 test('every reason reads as a business sentence and never exposes a code', () => {
-  for (const reason of ['SUBMITTED', 'LEGACY', 'CLARIFICATION', 'EVIDENCE_CHANGED', 'NO_REPORT', 'CONFLICT', 'SUPPLEMENT', 'NOT_INDEPENDENT']) {
+  for (const reason of ['SUBMITTED', 'LEGACY', 'SUPPLEMENT_REVIEW', 'CLARIFICATION', 'EVIDENCE_CHANGED', 'NO_REPORT', 'CONFLICT', 'SUPPLEMENT', 'NOT_INDEPENDENT']) {
     const label = queue.queueReasonLabel(reason);
     assert.ok(label.length > 0, reason);
     assert.doesNotMatch(label, /[A-Z]{2,}_|^[A-Z_]+$/, reason);
   }
   assert.equal(queue.queueReasonLabel('LEGACY'), 'Quy trình cũ, không có tờ trình');
-  assert.equal(queue.queueReasonLabel('EVIDENCE_CHANGED'), 'Căn cứ đã đổi, cần trình lại');
+  assert.equal(queue.queueReasonLabel('EVIDENCE_CHANGED'), 'Căn cứ đã đổi, cần yêu cầu làm rõ');
+  assert.equal(queue.queueReasonLabel('SUPPLEMENT_REVIEW'), 'Cần kiểm tra chứng từ bổ sung');
   assert.equal(queue.queueReasonLabel(undefined), '');
+});
+
+test('only a loan that cannot be decided yet carries the step to do first', () => {
+  assert.equal(queue.stepBeforeDecision('SUPPLEMENT_REVIEW'), 'Cần kiểm tra chứng từ bổ sung');
+  assert.equal(queue.stepBeforeDecision('EVIDENCE_CHANGED'), 'Căn cứ đã đổi, cần yêu cầu làm rõ');
+  for (const reason of ['SUBMITTED', 'LEGACY', undefined]) assert.equal(queue.stepBeforeDecision(reason), '');
 });
 
 test('the report cell shows the version and when it was submitted', () => {

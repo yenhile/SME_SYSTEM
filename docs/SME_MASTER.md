@@ -2009,6 +2009,30 @@ Cloud có 6 công ty MST ngoài dạng `00…` (5 seed gốc `03…` và `999000
 - **Kiểm chứng:** 9 test đỏ trước khi sửa; sau khi sửa backend 573/573 đạt.
 - **Còn lại:** chưa lên cloud; backend local đang chạy cần khởi động lại để nhận bản mới. Giới hạn: không phát hiện được ngày lễ bị khai thiếu trong kỳ lịch.
 
+### Cảnh báo Khẩn/Quá hạn cho Thẩm quyền, Gói 1 — 11/12/2026 (PO duyệt, đã làm trên local, chưa commit)
+
+- **Nguyên nhân:** API danh sách đã trả dự báo của công đoạn đang mở, nhưng màn Thẩm định & phê duyệt và Dashboard Thẩm quyền không hiện; `predictionHeadline` không biết hồ sơ đã quá hạn nên dự báo cũ che mất Quá hạn trong chi tiết.
+- **Đã sửa (chỉ giao diện):** màn Thẩm định & phê duyệt hiện nhãn "Quá hạn", "Nguy cơ: Khẩn" hoặc chữ "Chưa có dự báo"; Dashboard và Danh sách hồ sơ của Thẩm quyền hiện "Nguy cơ: Khẩn"; khối nguy cơ trễ SLA (chi tiết của Thẩm quyền và CBTD, dòng mở rộng) ưu tiên trạng thái SLA thật qua `riskView`: "SLA tạm dừng", "Quá hạn", rồi mới tới dự báo; hồ sơ tạm dừng SLA không gắn mức nguy cơ ở danh sách; hồ sơ đã đóng không còn ghi "CBTD đang làm rõ". Quản lý, Admin dùng chung màn Thẩm định & phê duyệt nên cũng thấy nhãn.
+- **Không đổi:** backend, DB, SLA, ML, phân quyền, giữ hồ sơ; danh sách không gọi AI.
+- **Kiểm chứng:** `test:approver-alerts` 7 ca đỏ trước, 7/7 sau khi sửa; mọi gói `test:*` frontend và build đạt. Màn thật (`ha.le`): 16/16 hồ sơ khớp giữa Dashboard, Thẩm định & phê duyệt, Danh sách, chi tiết (13 Quá hạn, 3 Khẩn); Chạy lại AI `SME-20261123-8001` từ 77,8% thành 84,4%, danh sách hiện theo ngay. Chưa xem trên giao diện: hồ sơ tạm dừng SLA và chưa có dự báo (local không có, chỉ có test), vai trò CBTD/Quản lý/Admin, cloud.
+- **Chờ PO quyết (Gói 2, xung đột xếp tab Thẩm quyền):** X1 căn cứ tờ trình đã đổi thì hồ sơ nằm ở "Chờ CBTD" và là việc "Trình lại" của CBTD, nhưng tờ trình còn khóa tới khi Thẩm quyền yêu cầu làm rõ; X2 doanh nghiệp đã gửi bổ sung, SLA chạy lại, nhưng hồ sơ vẫn ở "Chờ doanh nghiệp" trong khi Thẩm quyền phải kiểm tra. Backlog X6: hồ sơ Thẩm quyền khác đang giữ tạm vẫn hiện "Chờ quyết định".
+
+### Thẩm quyền và CBTD chờ nhau, hồ sơ đã bổ sung vẫn "Chờ doanh nghiệp" — 11/12/2026 (PO duyệt có điều kiện, đã làm trên local, chưa commit, chờ nghiệm thu)
+
+Xử lý X1 và X2 của mục trên. Không đổi tên tab, KPI, cột, bố cục; không đổi DB, SLA, ML, phân quyền.
+
+- **Xếp việc:** tab "Chờ quyết định" gồm hồ sơ quyết định được ngay (A), doanh nghiệp đã gửi đủ bổ sung chờ kiểm tra (B1) và căn cứ tờ trình đã đổi (B2). KPI "Chờ tôi phê duyệt" chỉ đếm A; số sắp/đã quá SLA và biểu đồ vẫn tính cả ba. CBTD chỉ có việc khi Thẩm quyền đã gửi yêu cầu làm rõ; tờ trình không tự mở khóa.
+- **Bên đang chờ khi bổ sung:** chấm "cần thay" chưa làm doanh nghiệp thành bên chờ; phải gửi danh sách sửa. Áp dụng cho nhắc hạn, cảnh báo quá hạn và chặn đóng hồ sơ ở cả Tiếp nhận, Thẩm định.
+- **Doanh nghiệp gửi đủ:** báo một lần cho CBTD phụ trách (Tiếp nhận) hoặc Thẩm quyền đã nhận (Thẩm định); cổng doanh nghiệp hiện nhãn công đoạn sẵn có thay cho "Cần bổ sung chứng từ".
+- **Kiểm chứng:** `supplement-responsibility.test.cjs` 9/11 đỏ trước, 11/11 sau; backend 584/584; mọi gói `test:*` frontend và hai build đạt; API trên schema riêng 251/251; xem trên trình duyệt ở vai Thẩm quyền, CBTD, Quản lý, doanh nghiệp.
+- **Còn lại, chờ PO quyết:** gửi danh sách sửa sau khi hạn bổ sung gốc đã qua thì hồ sơ bị coi là quá hạn ngay và Quản lý đóng được; ở Tiếp nhận, doanh nghiệp gửi đủ thì CBTD có thông báo nhưng hồ sơ chưa vào "Đang chờ tôi xử lý". Chưa kiểm trên cloud.
+
+#### Kiểm chứng cuối cho BUG-01/BUG-02 — 12/12/2026 (PO nghiệm thu có điều kiện, chỉ kiểm, không sửa code thêm)
+
+- **AC09:** trên schema thử riêng, dữ liệu dự báo Khẩn là dòng nhập tay (kiểm hiển thị, không phải dự báo của mô hình). Hồ sơ A, B1, B2 Khẩn và quá hạn khớp giữa hàng việc, Dashboard, chi tiết, cảnh báo của CBTD và Quản lý (quá hạn 3, ML cảnh báo 4); hồ sơ vừa quá hạn vừa có dự báo Khẩn hiện "Quá hạn". Hồ sơ B2 và B1 cần ghi chú việc cần làm vẫn hiện đủ.
+- **AC14 (Tiếp nhận):** chạy đủ 8 bước trên trình duyệt (CBTD, doanh nghiệp). Trách nhiệm, SLA, nhãn cổng doanh nghiệp và thông báo (một lần mỗi lần gửi, không báo khi mới tải tệp) đúng từng bước. Chỉ còn một khe: doanh nghiệp gửi đủ thì CBTD có chuông nhưng "Đang chờ tôi xử lý" bằng 0 tới khi hoàn tất bổ sung. Nguyên nhân: `isOfficerTurn` ở Tiếp nhận chỉ nhận trạng thái RECEIVED/CHECKED, không xét `waitingOn`. Phương án tối thiểu chờ PO: dùng `waitingOn === 'BANK'` của BUG-02 để tính là lượt CBTD, giữ nhãn việc `INTAKE_CHECK`; chỉ sửa `officer-turn.ts` (hai hàm) và test.
+- **Chờ PO quyết:** (1) hồ sơ Thẩm quyền khác đang giữ tạm 30 phút vẫn tính vào KPI "Chờ tôi phê duyệt" dù người đó nhận 409 khi quyết định; (2) gửi danh sách sửa sau hạn gốc thì hồ sơ quá hạn ngay và Quản lý đóng được; (3) Thẩm quyền khác đánh dấu được mục bổ sung của hồ sơ đã có người nhận (xác nhận lại HTTP 200).
+
 ## 7. Quyết định PO và các ranh giới bất biến phải giữ
 
 Toàn bộ quá trình phát triển và vận hành hệ thống SME Loan Workflow phải tuân thủ nghiêm ngặt các quyết định có hiệu lực của PO:

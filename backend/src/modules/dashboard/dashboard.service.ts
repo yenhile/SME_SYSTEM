@@ -8,6 +8,7 @@ import { buildPeriodReport, parseReportRange } from './dashboard-report';
 import { overdueAt as supplementDueAt } from '../supplements/supplement-deadlines';
 import {companyForLoan} from '../companies/company-snapshot';
 import { isEvidenceChanged } from '../appraisal/appraisal.logic';
+import { isDecisionReady } from '../loan-applications/appraisal-queue';
 import { isOfficerTurn, needsEvidenceCheck, OFFICER_TURN_SELECT, officerTask } from '../loan-applications/officer-turn';
 import { LoanApplicationsService } from '../loan-applications/loan-applications.service';
 import {
@@ -145,7 +146,8 @@ export class DashboardService {
   }
 
   /**
-   * Dashboard của Thẩm quyền. Hàng chờ là nhóm "Chờ quyết định" của hàng việc thẩm định (đọc hết các trang); quyết định là công đoạn
+   * Dashboard của Thẩm quyền. Hàng chờ là nhóm "Chờ quyết định" của hàng việc thẩm định (đọc hết các trang); `waiting` chỉ đếm hồ sơ
+   * quyết định được ngay, `needsReview` là phần cần kiểm tra chứng từ hoặc yêu cầu làm rõ trước, số liệu SLA tính cả hai. Quyết định là công đoạn
    * Thẩm định đã đóng sang Phê duyệt hoặc Từ chối, tính chung cả hàng việc và riêng phần người đăng nhập.
    */
   async getApproverDashboard(user: { id: string; activeRole?: string; roles?: string[] }, now: Date = new Date()) {
@@ -180,10 +182,11 @@ export class DashboardService {
     }
     const since = new Date(now.getTime() - 30 * 86_400_000);
     const recent = decisions.filter(h => h.exitedAt >= since);
+    const waiting = queue.filter(item => isDecisionReady(item.queueReason)).length;
     const queueSla = countSla(queueRows);
     return {
       generatedAt: now,
-      kpis: { waiting: queue.length, overdue: queueSla.overdue, dueSoon: queueSla.dueSoon, decided: { days: 30, total: recent.length, mine: recent.filter(h => h.handledBy === user.id).length } },
+      kpis: { waiting, needsReview: queue.length - waiting, overdue: queueSla.overdue, dueSoon: queueSla.dueSoon, decided: { days: 30, total: recent.length, mine: recent.filter(h => h.handledBy === user.id).length } },
       queueSla,
       waitByLoanType: [...byType].map(([loanType, g]) => ({ loanType, count: g.count, avgWorkHours: g.withHours ? Math.round((g.hours / g.withHours) * 10) / 10 : null })),
       decisionTrend: months.map(month => ({ month, ...trend.get(month)! })),
@@ -429,7 +432,7 @@ export class DashboardService {
         },
         stageHistories: { where: { exitedAt: null }, include: { pauses: true }, take: 1 },
         ...(options.officerTurnOnly ? {
-          supplementRequests: { where: { status: 'PENDING' }, select: { id: true } },
+          supplementRequests: { where: { status: 'PENDING' }, select: { id: true, portalSupplement: true } },
           coordinationRequests: { where: { status: 'PENDING', reasonCode: 'CONFLICT_OF_INTEREST' }, select: { id: true } },
           appraisalReport: { select: { status: true, versions: { orderBy: { sequence: 'desc' }, take: 1, select: { evidenceHash: true } } } },
         } : {}),

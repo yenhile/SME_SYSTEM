@@ -3,7 +3,7 @@ import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { appraisalActions, reviewerBlockText, withReviewerBlock, type ReviewerView, debtToEquityText, isLoanUuid, loanTypeLabel, moneyText, proposedRateBasis, type AppraisalReportView } from '../appraisalWorkspace';
-import { predictionLabel, slaDeadlineCell, slaStateLabel, predictionHeadline } from '../slaDisplay';
+import { predictionLabel, slaDeadlineCell, slaStateLabel, riskView } from '../slaDisplay';
 import type { PortalFormConfig } from '../portal/model';
 import type { LoanApplication } from '../types';
 import { AppraisalDecisionPanel, type DecisionSubmit } from './AppraisalDecisionPanel';
@@ -159,9 +159,9 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
   const canPredict = !finished && !lookup && ['THAM_QUYEN', 'QUAN_LY'].includes(activeRole ?? '');
   const deadline = slaDeadlineCell(finished ? null : loan.slaSummary);
   const prediction = loan.delayPredictions?.[0];
-  const hasPrediction = Boolean(prediction) && loan.predictionStatus !== 'INCOMPATIBLE_PA1';
+  const risk = riskView(loan);
   let reasons: string[] = [];
-  if (hasPrediction && prediction?.topReasonsJson) {
+  if (risk.showReasons && prediction?.topReasonsJson) {
     try { reasons = JSON.parse(prediction.topReasonsJson); } catch { reasons = [prediction.topReasonsJson]; }
   }
   const statusLabel = STATUS_LABELS[loan.currentStatus] ?? slaStateLabel(loan.slaState) ?? 'Đang xử lý';
@@ -266,7 +266,7 @@ export function AppraisalWorkspace({ reference, onBack, onChanged, onResolved, l
               <span className="aw-label">Nguy cơ trễ SLA</span>
               {canPredict && <button type="button" className="aw-link" disabled={busy} onClick={() => void rePredict()}>Chạy lại</button>}
             </div>
-            <strong>{hasPrediction && prediction ? predictionHeadline(prediction) : predictionLabel(loan.predictionStatus)}</strong>
+            <strong>{risk.text}</strong>
             {reasons.length > 0 && <ul>{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
             {predictMessage && <p className="aw-hint">{predictMessage}</p>}
             <p className="aw-hint">Chỉ cảnh báo nguy cơ trễ hạn xử lý, không phải đánh giá tín dụng.</p>

@@ -171,6 +171,7 @@ function decisionBlockReason(loan: LoanApplication, report: AppraisalReportView 
   if (loan.coordinationRestrictions?.writeBlocked) return 'Bạn đang chờ giải quyết xung đột lợi ích nên chưa thao tác được trên hồ sơ này.';
   if (loan.coordinationRestrictions?.decisionBlocked) return 'Chưa được chốt quyết định khi xung đột lợi ích còn chờ giải quyết.';
   if (loan.makerCheckerRestrictions?.decisionBlocked) return loan.makerCheckerRestrictions.decisionBlockReason || 'Bạn không đủ điều kiện độc lập để quyết định hồ sơ này.';
+  if (loan.currentStatus === 'SUPPLEMENT_REQUIRED' && loan.slaState?.waiting === 'BANK') return 'Doanh nghiệp đã gửi bổ sung. Kiểm tra và hoàn tất yêu cầu trước khi quyết định.';
   if (loan.currentStatus === 'SUPPLEMENT_REQUIRED') return 'Hồ sơ đang chờ bổ sung chứng từ. Hoàn tất yêu cầu bổ sung trước khi quyết định.';
   if (!loan.businessPolicyVersion) return null;
   if (!report?.versions?.length) return 'Hồ sơ chưa có tờ trình đã trình nên chưa quyết định được.';

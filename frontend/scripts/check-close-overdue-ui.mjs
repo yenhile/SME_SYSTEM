@@ -26,6 +26,8 @@ test('only the manager sees the close action, and only for an overdue loan waiti
   assert.equal(canCloseOverdue(loan({ supplementRequests: [{ status: 'PENDING', overdueAt: null }] }), 'QUAN_LY'), false);
   assert.equal(canCloseOverdue(loan({ supplementRequests: [{ status: 'RESOLVED', overdueAt: '2026-10-30T03:00:00Z' }] }), 'QUAN_LY'), false);
   assert.equal(canCloseOverdue(loan({ supplementRequests: undefined }), 'QUAN_LY'), false);
+  assert.equal(canCloseOverdue(loan({ slaState: { waiting: 'BANK' } }), 'QUAN_LY'), false);
+  assert.equal(canCloseOverdue(loan({ slaState: { waiting: 'ENTERPRISE' } }), 'QUAN_LY'), true);
   assert.equal(canCloseOverdue(loan({ currentStatus: 'CLOSED_TIMEOUT' }), 'QUAN_LY'), false);
   assert.equal(canCloseOverdue(loan({ completedAt: '2026-11-01T00:00:00Z' }), 'QUAN_LY'), false);
 });

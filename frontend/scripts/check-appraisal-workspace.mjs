@@ -155,6 +155,8 @@ test('every reason a decision is unavailable says what happens next', () => {
     return result;
   };
   assert.match(blocked({ currentStatus: 'SUPPLEMENT_REQUIRED' }).blockReason, /bổ sung/);
+  assert.match(blocked({ currentStatus: 'SUPPLEMENT_REQUIRED', slaState: { waiting: 'BANK' } }).blockReason, /Doanh nghiệp đã gửi bổ sung/);
+  assert.match(blocked({ currentStatus: 'SUPPLEMENT_REQUIRED', slaState: { waiting: 'ENTERPRISE' } }).blockReason, /đang chờ bổ sung/);
   assert.match(blocked({}, report({ status: 'CLARIFICATION_REQUIRED' })).blockReason, /làm rõ/);
   const changed = blocked({}, report({ evidenceChanged: true }));
   assert.match(changed.blockReason, /Căn cứ đã thay đổi/);

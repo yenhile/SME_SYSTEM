@@ -85,6 +85,11 @@ export class PortalSupplementsService {
       return this.save(tx,r,m,body.clientRequestId,'return',fingerprint);
     });
   }
+  /** Báo cho người phải kiểm tra: CBTD phụ trách ở Tiếp nhận, Thẩm quyền đã nhận hồ sơ ở Thẩm định. Hồ sơ chưa ai nhận nằm ở hàng chờ chung. */
+  private async notifyChecker(tx:any,r:any) {
+    const userId=r.application.currentStage==='TIEP_NHAN'?r.application.assignedTo:r.application.reviewerId;
+    if(userId) await tx.internalNotification.createMany({data:[{userId,applicationId:r.applicationId,title:'Doanh nghiệp đã gửi bổ sung chứng từ',message:`Hồ sơ ${r.application.applicationCode}: doanh nghiệp đã gửi đủ chứng từ bổ sung, cần kiểm tra.`}]});
+  }
   async respond(requestId:string,accountId:string,id:string,body:any,clock:Date=new Date()) {
     this.body(body,['expectedRevision','clientRequestId','documentIds']);
     return this.prisma.$transaction(async tx=> {
@@ -95,7 +100,9 @@ export class PortalSupplementsService {
       for(const fileId of body.documentIds) await this.fileBytes(m,m.files.find(f=>f.id===fileId));
       // Doanh nghiệp đã gửi đủ: kết thúc khoảng chờ doanh nghiệp (PA1); ngân hàng kiểm tra tiếp tục tính giờ. Gửi lặp đã được `replay` chặn ở trên.
       await closeStagePause(tx,r.applicationId,clock);
-      return this.save(tx,r,m,body.clientRequestId,'respond',fingerprint);
+      const saved=await this.save(tx,r,m,body.clientRequestId,'respond',fingerprint);
+      await this.notifyChecker(tx,r);
+      return saved;
     },{timeout:30000});
   }
   async upload(requestId:string,accountId:string,id:string,itemId:string,file:PortalFile,body:any) {

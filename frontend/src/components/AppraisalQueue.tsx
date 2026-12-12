@@ -6,7 +6,7 @@ import { compactMoney, EMPTY_LOAN_FILTERS, hasActiveFilters, LOAN_PAGE_SIZE, loa
 import { slaDeadlineCell } from '../slaDisplay';
 import type { LoanApplication } from '../types';
 import { LoanFilters } from './LoanFilters';
-import { codeColumn, companyColumn, LoanTable, type LoanColumn } from './LoanTable';
+import { codeColumn, companyColumn, LoanTable, PredictionChip, type LoanColumn } from './LoanTable';
 import './loan-table.css';
 
 interface QueuePage { items: LoanApplication[]; total: number; page: number; pageSize: number; groupCounts: QueueCounts }
@@ -14,6 +14,22 @@ interface QueuePage { items: LoanApplication[]; total: number; page: number; pag
 interface AppraisalQueueProps {
   refreshKey: number;
   onSelectLoan: (loanId: string) => void;
+}
+
+/** Hạn SLA kèm nhãn Quá hạn hoặc nguy cơ trễ; hồ sơ chưa có dự báo được nói rõ để không bị hiểu là bình thường. */
+export function QueueDeadline({ loan }: { loan: LoanApplication }) {
+  const cell = slaDeadlineCell(loan.slaSummary);
+  const overdue = Boolean(loan.slaSummary?.isOverdue);
+  const unpredicted = !overdue && !loan.slaSummary?.waitingEnterprise && loan.predictionStatus === 'NONE';
+  return <>
+    <span className={`lt-tone-${cell.tone}`}>{cell.text}</span>
+    {cell.detail && !overdue && <span className={`lt-sub lt-tone-${cell.tone}`}>{cell.detail}</span>}
+    <div className="lt-badges">
+      {overdue && cell.detail && <span className="lt-status lt-status-red">Quá hạn</span>}
+      <PredictionChip loan={loan} riskPrefix />
+    </div>
+    {unpredicted && <span className="lt-sub">Chưa có dự báo</span>}
+  </>;
 }
 
 export const AppraisalQueue: React.FC<AppraisalQueueProps> = ({ refreshKey, onSelectLoan }) => {
@@ -66,13 +82,7 @@ export const AppraisalQueue: React.FC<AppraisalQueueProps> = ({ refreshKey, onSe
     companyColumn,
     {
       label: 'Hạn SLA',
-      render: loan => {
-        const cell = slaDeadlineCell(loan.slaSummary);
-        return <>
-          <span className={`lt-tone-${cell.tone}`}>{cell.text}</span>
-          {cell.detail && <span className={`lt-sub lt-tone-${cell.tone}`}>{cell.detail}</span>}
-        </>;
-      },
+      render: loan => <QueueDeadline loan={loan} />,
     },
     { label: 'Số tiền đề xuất', render: loan => compactMoney(loan.proposedAmount) },
     {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { currentManifest, canRespond, canResolve, canReturn, supplementError, loadStaffSupplements, supplementHeads, extractAcceptedSupplementFiles } from './supplements.ts';
+import { currentManifest, canRespond, canResolve, canReturn, supplementError, loadStaffSupplements, supplementHeads, extractAcceptedSupplementFiles, needsEnterprise } from './supplements.ts';
 
 const view = { status: 'PENDING', items: [{ id: 'a', status: 'PENDING' }, { id: 'b', status: 'REPLACE_REQUIRED' }, { id: 'c', status: 'ACCEPTED' }], files: [
   { id: 'a1', itemId: 'a', version: 1, submittedAt: 'before' }, { id: 'a2', itemId: 'a', version: 2 },
@@ -101,4 +101,11 @@ test('extractAcceptedSupplementFiles extracts only accepted head files and prese
   assert.equal(extracted[0].supplementId, 'supp1');
   assert.equal(extracted[0].documentType, 'A · GPKD');
   assert.equal(extracted[0].version, 2);
+});
+
+test('a request the enterprise has fully answered is no longer its work', () => {
+  assert.equal(needsEnterprise({ status: 'PENDING', waitingOn: 'ENTERPRISE' }), true);
+  assert.equal(needsEnterprise({ status: 'PENDING' }), true);
+  assert.equal(needsEnterprise({ status: 'PENDING', waitingOn: 'BANK' }), false);
+  assert.equal(needsEnterprise({ status: 'RESOLVED', waitingOn: null }), false);
 });

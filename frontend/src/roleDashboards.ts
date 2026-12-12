@@ -11,7 +11,7 @@ export interface OfficerDashboardData {
 
 export interface ApproverDashboardData {
   generatedAt: string;
-  kpis: { waiting: number; overdue: number; dueSoon: number; decided: { days: number; total: number; mine: number } };
+  kpis: { waiting: number; needsReview: number; overdue: number; dueSoon: number; decided: { days: number; total: number; mine: number } };
   queueSla: { onTime: number; dueSoon: number; overdue: number; paused: number; unknown: number };
   waitByLoanType: { loanType: string; count: number; avgWorkHours: number | null }[];
   decisionTrend: { month: string; approved: number; rejected: number }[];
@@ -31,7 +31,6 @@ export const OFFICER_TASK_LABELS: Record<string, string> = {
   INTAKE_FORWARD: 'Chuyển sang Thẩm định',
   NO_REPORT: 'Lập và trình tờ trình',
   CLARIFICATION: 'Làm rõ theo yêu cầu Thẩm quyền',
-  EVIDENCE_CHANGED: 'Trình lại tờ trình (căn cứ đã đổi)',
   CONFLICT: 'Theo dõi đề nghị xung đột lợi ích',
 };
 

@@ -34,12 +34,12 @@ export function AppraisalReportCard({ loan, report, finished }: { loan: LoanAppl
     </div>
 
     {report && shown && <div className="aw-report-tags">
-      <span className="aw-tag aw-tag-amber">{REPORT_STATUS[report.status] ?? report.status}</span>
+      {(!finished || report.status === 'DECIDED') && <span className="aw-tag aw-tag-amber">{REPORT_STATUS[report.status] ?? report.status}</span>}
       {evidence === 'UNCHANGED' && <span className="aw-tag aw-tag-green">Căn cứ không đổi từ lúc trình</span>}
       {evidence === 'CHANGED' && <span className="aw-tag aw-tag-red">Căn cứ đã đổi từ lúc trình</span>}
     </div>}
     {isOlder && <p className="aw-alert aw-alert-warning">Đang xem phiên bản cũ. Quyết định luôn áp dụng cho phiên bản mới nhất.</p>}
-    {report?.status === 'CLARIFICATION_REQUIRED' && report.clarification && <p className="aw-alert aw-alert-warning"><strong>Yêu cầu làm rõ: </strong>{report.clarification.message}</p>}
+    {!finished && report?.status === 'CLARIFICATION_REQUIRED' && report.clarification && <p className="aw-alert aw-alert-warning"><strong>Yêu cầu làm rõ: </strong>{report.clarification.message}</p>}
     {decided && <p className="aw-hint">Quyết định trên phiên bản {decided.sequence}.</p>}
     {answered && <p className="aw-report-answered"><strong>Phiên bản này trả lời yêu cầu làm rõ{answered.actorName ? ` của ${answered.actorName}` : ''}: </strong>{answered.message}</p>}
 
