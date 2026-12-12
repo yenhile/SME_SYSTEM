@@ -10,7 +10,7 @@ export interface SupplementFile {
 }
 export interface SupplementView {
   id: string; applicationId: string; requestContent: string; status: 'PENDING' | 'RESOLVED' | 'EXPIRED';
-  requestedAt: string; deadlineAt?: string; resolvedAt?: string; revision: number;
+  requestedAt: string; deadlineAt?: string; resolvedAt?: string; revision: number; waitingOn?: 'ENTERPRISE' | 'BANK' | null;
   items: SupplementItem[]; files: SupplementFile[];
   events: { type: string; at: string; itemId?: string; message?: string }[];
 }
@@ -30,6 +30,8 @@ export function currentManifest(view: SupplementView): string[] {
     return file && !file.submittedAt ? [file.id] : [];
   });
 }
+/** Yêu cầu còn chờ doanh nghiệp; doanh nghiệp đã gửi đủ thì việc còn lại thuộc ngân hàng. */
+export const needsEnterprise = (view: Pick<SupplementView, 'status' | 'waitingOn'>) => view.status === 'PENDING' && view.waitingOn !== 'BANK';
 export function canRespond(view: SupplementView) {
   const pending = view.items.filter(item => item.status === 'PENDING' || item.status === 'REPLACE_REQUIRED');
   return view.status === 'PENDING' && pending.length > 0 && currentManifest(view).length === pending.length;

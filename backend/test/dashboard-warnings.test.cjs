@@ -74,6 +74,6 @@ test('the CBTD priority list keeps only loans waiting on the officer, not on the
   prisma.loanApplication={findMany:async a=>{args=a;return rows;}};
   const svc=new DashboardService(prisma);
   const list=await atClock('2026-10-27T14:00:00+07:00',()=>svc.getEarlyWarningList({activeRole:'CBTD'},'u1',{officerTurnOnly:true}));
-  assert.deepEqual(list.map(x=>x.id).sort(),['checked','clarify','evidence-changed','received']);
+  assert.deepEqual(list.map(x=>x.id).sort(),['checked','clarify','received']);
   assert.equal(args.where.assignedTo,'u1');
 });

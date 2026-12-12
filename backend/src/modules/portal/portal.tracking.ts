@@ -1,3 +1,5 @@
+import { waitingOn } from '../supplements/portal-supplement';
+
 // Theo dõi tiến độ hồ sơ cho doanh nghiệp (TK-06). Chỉ dựng từ các trường công khai được liệt kê rõ;
 // không đọc ghi chú nội bộ, cán bộ phụ trách, điểm/dự báo ML hay số tiền duyệt.
 
@@ -32,6 +34,8 @@ export interface TrackingLoan {
   completedAt?: Date | null;
   rejectionReasonCode?: string | null;
   stageHistories?: { stage: { stageCode: string } }[];
+  /** Các yêu cầu bổ sung đang mở. */
+  supplementRequests?: { portalSupplement?: unknown }[];
 }
 export interface TrackingRequest {
   id: string;
@@ -75,6 +79,13 @@ function loanSteps(loan: TrackingLoan): StepState[] {
   return STEP_CODES.map((_, index) => (index === 3 ? 'stopped' : index <= reached ? 'done' : 'pending'));
 }
 
+/** Doanh nghiệp đã gửi đủ bổ sung thì tiến độ là việc ngân hàng đang làm ở công đoạn hiện tại. */
+function publicStatus(loan: TrackingLoan): string {
+  const open = loan.supplementRequests ?? [];
+  if (loan.currentStatus !== 'SUPPLEMENT_REQUIRED' || !open.length || open.some(request => waitingOn(request) === 'ENTERPRISE')) return loan.currentStatus;
+  return loan.currentStage === 'THAM_DINH' ? 'PENDING_APPRAISAL' : 'RECEIVED';
+}
+
 export function buildTracking(request: TrackingRequest, loan?: TrackingLoan | null) {
   const base = {
     requestId: request.id,
@@ -88,7 +99,7 @@ export function buildTracking(request: TrackingRequest, loan?: TrackingLoan | nu
     const state: StepState = request.status === 'DRAFT' ? 'pending' : 'current';
     return { ...base, status: { code, ...pre }, steps: steps([state, 'pending', 'pending', 'pending']) };
   }
-  const status = LOAN_STATUS[loan.currentStatus] ?? LOAN_STATUS.RECEIVED;
+  const status = LOAN_STATUS[publicStatus(loan)] ?? LOAN_STATUS.RECEIVED;
   const result: any = { ...base, status: { ...status }, steps: steps(loanSteps(loan)) };
   if (loan.currentStatus === 'REJECTED') {
     const valid = isPublicRejectionReasonCode(loan.rejectionReasonCode);

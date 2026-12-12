@@ -44,7 +44,7 @@ const lookupColumns = (onSelectLoan: (loanId: string) => void): LoanColumn[] => 
   {
     label: 'Trạng thái',
     render: loan => <>
-      <LoanStatusBadges loan={loan} />
+      <LoanStatusBadges loan={loan} riskPrefix />
       <span className="lt-sub">{stageLabel(loan.currentStage)}</span>
     </>,
   },

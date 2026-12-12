@@ -65,7 +65,7 @@ function approverSetup(queueItems,histories){
   const prisma={applicationStageHistory:{findMany:async args=>{seen.historyArgs=args;return histories;}}};
   return {seen,svc:new DashboardService(prisma,loans)};
 }
-const queued=(id,sla,over={})=>({id,applicationCode:`HS-${id}`,loanType:'VON_LUU_DONG',slaSummary:sla,...over});
+const queued=(id,sla,over={})=>({id,applicationCode:`HS-${id}`,queueReason:'SUBMITTED',loanType:'VON_LUU_DONG',slaSummary:sla,...over});
 const sla=(over)=>({policy:'PA1',standardHours:40,netWorkHours:10,remainingHours:30,dueAt:new Date(),waitingEnterprise:false,isOverdue:false,error:null,...over});
 
 test('the approver dashboard is only for the approval role',async()=>{

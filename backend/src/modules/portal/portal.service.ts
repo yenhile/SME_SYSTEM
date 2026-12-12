@@ -124,7 +124,7 @@ export class PortalService {
   /** TK-06: tiến độ công khai cho doanh nghiệp; chỉ đọc đề nghị của chính tài khoản và chọn đúng các trường công khai. */
   async tracking(id:string,accountId:string) {
     const r=await this.prisma.portalRequest.findFirst({where:{id,accountId},select:{id:true,reference:true,status:true,submittedAt:true,acceptedAt:true,
-      loan:{select:{currentStage:true,currentStatus:true,completedAt:true,rejectionReasonCode:true,stageHistories:{select:{stage:{select:{stageCode:true}}}}}}}});
+      loan:{select:{currentStage:true,currentStatus:true,completedAt:true,rejectionReasonCode:true,stageHistories:{select:{stage:{select:{stageCode:true}}}},supplementRequests:{where:{status:'PENDING'},select:{portalSupplement:true}}}}}});
     if(!r) throw new NotFoundException('Không tìm thấy yêu cầu.');
     return buildTracking(r,r.loan);
   }

@@ -273,7 +273,7 @@ export class LoanApplicationsService {
         id: true, currentStage: true, currentStatus: true, completedAt: true, createdAt: true, assignedTo: true, intakeOfficerId: true, reviewerId: true, businessPolicyVersion: true,
         companyId: true, companySnapshot: true, proposedAmount: true, officialAmount: true, loanPurpose: true, loanType: true, loanTermMonths: true,
         stageHistories: RANK_STAGE,
-        supplementRequests: { where: { status: 'PENDING' }, select: { id: true } },
+        supplementRequests: { where: { status: 'PENDING' }, select: { id: true, portalSupplement: true } },
         coordinationRequests: { where: { status: 'PENDING', reasonCode: 'CONFLICT_OF_INTEREST' }, select: { id: true } },
         appraisalReport: { select: { status: true, versions: { orderBy: { sequence: 'desc' }, take: 1, select: { evidenceHash: true } }, events: { where: { actorId: user.id, kind: { in: AUTHOR_EVENTS } }, take: 1, select: { id: true } } } },
       },

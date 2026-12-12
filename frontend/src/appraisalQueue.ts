@@ -2,7 +2,7 @@ import { dateTimeText } from './slaDisplay';
 import type { LoanApplication, RoleCode } from './types';
 
 export type QueueGroup = 'DECIDE' | 'CBTD' | 'ENTERPRISE' | 'OTHER_REVIEWER';
-export type QueueReason = 'SUBMITTED' | 'LEGACY' | 'CLARIFICATION' | 'EVIDENCE_CHANGED' | 'NO_REPORT' | 'CONFLICT' | 'SUPPLEMENT' | 'NOT_INDEPENDENT' | 'TAKEN_BY_OTHER';
+export type QueueReason = 'SUBMITTED' | 'LEGACY' | 'SUPPLEMENT_REVIEW' | 'CLARIFICATION' | 'EVIDENCE_CHANGED' | 'NO_REPORT' | 'CONFLICT' | 'SUPPLEMENT' | 'NOT_INDEPENDENT' | 'TAKEN_BY_OTHER';
 export type QueueCounts = Record<QueueGroup, number>;
 
 const ALWAYS_SHOWN: ReadonlyArray<readonly [QueueGroup, string]> = [['DECIDE', 'Chờ quyết định'], ['CBTD', 'Chờ CBTD'], ['ENTERPRISE', 'Chờ doanh nghiệp']];
@@ -22,8 +22,9 @@ export function resolveQueueTab(active: QueueGroup, counts: QueueCounts | null):
 const REASON_LABELS: Record<QueueReason, string> = {
   SUBMITTED: 'Chờ quyết định',
   LEGACY: 'Quy trình cũ, không có tờ trình',
+  SUPPLEMENT_REVIEW: 'Cần kiểm tra chứng từ bổ sung',
   CLARIFICATION: 'CBTD đang làm rõ',
-  EVIDENCE_CHANGED: 'Căn cứ đã đổi, cần trình lại',
+  EVIDENCE_CHANGED: 'Căn cứ đã đổi, cần yêu cầu làm rõ',
   NO_REPORT: 'Chưa có tờ trình đã trình',
   CONFLICT: 'Chờ Quản lý giải quyết xung đột lợi ích',
   SUPPLEMENT: 'Chờ bổ sung chứng từ',
@@ -31,6 +32,9 @@ const REASON_LABELS: Record<QueueReason, string> = {
   TAKEN_BY_OTHER: 'Thẩm quyền khác đã nhận hồ sơ này',
 };
 export const queueReasonLabel = (reason?: QueueReason | null) => (reason ? REASON_LABELS[reason] ?? '' : '');
+
+/** Việc Thẩm quyền phải làm trước khi quyết định được hồ sơ trong nhóm "Chờ quyết định"; quyết định được ngay thì để trống. */
+export const stepBeforeDecision = (reason?: QueueReason | null) => (reason === 'SUPPLEMENT_REVIEW' || reason === 'EVIDENCE_CHANGED' ? REASON_LABELS[reason] : '');
 
 export const QUEUE_EMPTY: Record<QueueGroup, { title: string; detail: string }> = {
   DECIDE: { title: 'Hiện không có hồ sơ chờ quyết định', detail: 'Hồ sơ sẽ xuất hiện tại đây khi CBTD trình tờ trình.' },

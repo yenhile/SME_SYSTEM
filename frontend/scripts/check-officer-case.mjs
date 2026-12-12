@@ -83,6 +83,18 @@ test('each situation tells the officer what is happening', () => {
   assert.equal(kind(loan({ currentStage: 'THAM_DINH', currentStatus: 'PENDING_APPRAISAL', businessPolicyVersion: null })), 'submitted');
 });
 
+test('once the enterprise has sent everything the case waits for the bank, not the enterprise', () => {
+  const answered = over => loan({ currentStatus: 'SUPPLEMENT_REQUIRED', slaState: { waiting: 'BANK', slaRunning: true }, ...over });
+  const appraisal = answered({ currentStage: 'THAM_DINH' });
+  const atAppraisal = officer.officerSituation(appraisal, { status: 'SUBMITTED' }, access(appraisal, { status: 'SUBMITTED' }));
+  assert.match(atAppraisal.title, /Thẩm quyền đang kiểm tra/);
+  const intake = officer.officerSituation(answered(), null, access(answered()));
+  assert.match(intake.title, /Doanh nghiệp đã gửi bổ sung/);
+  for (const situation of [atAppraisal, intake]) { assert.match(situation.detail, /SLA đang chạy/); assert.equal(situation.kind, 'waitingSupplement'); }
+  const waiting = loan({ currentStatus: 'SUPPLEMENT_REQUIRED', slaState: { waiting: 'ENTERPRISE', slaRunning: false } });
+  assert.match(officer.officerSituation(waiting, null, access(waiting)).title, /Đang chờ doanh nghiệp/);
+});
+
 test('a finished case outranks a pending conflict of interest', () => {
   const value = loan({ currentStatus: 'APPROVED', currentStage: 'HOAN_TAT', coordinationRestrictions: { writeBlocked: true, decisionBlocked: false } });
   assert.equal(officer.officerSituation(value, null, access(value)).kind, 'finished');

@@ -52,18 +52,22 @@ export function review(m:SupplementMetadata,itemId:string,body:any) {
 }
 /**
  * Bên đang phải hành động trong yêu cầu bổ sung (C.9.2).
- * - ENTERPRISE: còn mục chờ doanh nghiệp (chưa gửi hoặc bị yêu cầu thay). Yêu cầu quy trình cũ (không có danh sách mục) luôn chờ doanh nghiệp.
- * - BANK: doanh nghiệp đã gửi đủ; ngân hàng kiểm tra hoặc hoàn tất. Không được nhắc thiếu hay đóng quá hạn vì lý do này.
+ * - ENTERPRISE: còn mục chưa gửi, hoặc cán bộ đã chính thức gửi danh sách sửa. Yêu cầu quy trình cũ (không có danh sách mục) luôn chờ doanh nghiệp.
+ * - BANK: doanh nghiệp đã gửi đủ; ngân hàng kiểm tra, gửi danh sách sửa hoặc hoàn tất. Không được nhắc thiếu hay đóng quá hạn vì lý do này.
+ * Mục bị đánh dấu cần thay chỉ thành việc của doanh nghiệp khi danh sách sửa đã được gửi sau lần phản hồi gần nhất.
  */
 export function waitingOn(request:{portalSupplement?:any}):'ENTERPRISE'|'BANK' {
   const items=request.portalSupplement?.items;
   if(!Array.isArray(items) || !items.length) return 'ENTERPRISE';
-  return items.some((i:any)=>i.status==='PENDING' || i.status==='REPLACE_REQUIRED') ? 'ENTERPRISE' : 'BANK';
+  if(items.some((i:any)=>i.status==='PENDING')) return 'ENTERPRISE';
+  if(!items.some((i:any)=>i.status==='REPLACE_REQUIRED')) return 'BANK';
+  const turns=(request.portalSupplement.events??[]).filter((e:any)=>['REQUESTED','RESPONDED','RETURNED'].includes(e.type));
+  return turns.at(-1)?.type==='RESPONDED' ? 'BANK' : 'ENTERPRISE';
 }
 export function safeView(r:any) {
   const m=r.portalSupplement;
   const pick=(obj:any,keys:string[])=>Object.fromEntries(keys.filter(k=>obj[k]!==undefined).map(k=>[k,obj[k]]));
-  return {...pick(r,['id','applicationId','requestContent','status','requestedAt','deadlineAt','resolvedAt']),revision:m?.revision??0,
+  return {...pick(r,['id','applicationId','requestContent','status','requestedAt','deadlineAt','resolvedAt']),revision:m?.revision??0,waitingOn:r.status==='PENDING'?waitingOn(r):null,
     items:(m?.items??[]).map((i:any)=>pick(i,['id','documentGroup','documentTypeCode','period','reason','status','message','reviewedAt'])),
     files:(m?.files??[]).map((f:any)=>pick(f,['id','itemId','fileName','fileSize','mimeType','version','supersedesId','uploadedAt','submittedAt'])),
     events:(m?.events??[]).map((e:any)=>pick(e,['type','at','itemId','message']))};

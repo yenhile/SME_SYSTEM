@@ -14,7 +14,7 @@ import { PortalApplicationTracking, type PortalTracking } from './PortalApplicat
 import { PortalDocumentGuide, PortalHome } from './PortalHome';
 import { LIST_FILTERS, listCounts, listGroup, type ListFilter } from './home';
 import { ENTER_HASH, PortalLanding } from './PortalLanding';
-import type { SupplementView } from './supplements';
+import { needsEnterprise, type SupplementView } from './supplements';
 
 export function RequestFields({ data, errors = {}, readOnly = false, onChange }: { data: PortalData; errors?: Record<string, string>; readOnly?: boolean; onChange?: (data: PortalData) => void }) {
   return <div className="portal-field-grid">{fields.map(field => <label key={field.key}>{field.label}<span className="portal-required"> *</span>{field.key === 'loanType' ? <select value={data.loanType ?? ''} disabled={readOnly} aria-invalid={!!errors[field.key]} onChange={e => onChange?.({ ...data, loanType: e.target.value })}><option value="">Chọn loại vay</option>{Object.entries(loanTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select> : <input type={field.type || 'text'} value={(data[field.key] as string | number | undefined) ?? ''} readOnly={readOnly} min={field.min} max={field.max} step={field.type === 'number' ? '1' : undefined} maxLength={field.key === 'taxCode' ? 13 : 1000} aria-invalid={!!errors[field.key]} onChange={e => onChange?.({ ...data, [field.key]: field.type === 'number' ? e.target.value === '' ? undefined : Number(e.target.value) : e.target.value })} />}{errors[field.key] && <small className="portal-error">{errors[field.key]}</small>}</label>)}</div>;
@@ -64,6 +64,7 @@ export function PortalApp() {
   const [account, setAccount] = useState<PortalAccount | null>(null); const [checking, setChecking] = useState(!!localStorage.getItem(PORTAL_TOKEN_KEY));
   const [requests, setRequests] = useState<PortalRequest[]>([]); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
   const [supplementCounts, setSupplementCounts] = useState<Record<string, number>>({});
+  const [openSupplements, setOpenSupplements] = useState<Record<string, number>>({});
   const [listFilter, setListFilter] = useState<ListFilter>('ALL');
   const [supplementErrors, setSupplementErrors] = useState<string[]>([]);
   const [outcomes, setOutcomes] = useState<Record<string, PortalTracking | undefined>>({}); const [outcomesFailed, setOutcomesFailed] = useState(false);
@@ -73,7 +74,7 @@ export function PortalApp() {
   const [homeNotice, setHomeNotice] = useState('');
   const [config, setConfig] = useState<PortalFormConfig | null>(null); const [draftId, setDraftId] = useState('');
   const accountRef = useRef(account); accountRef.current = account;
-  const clearView = () => { accountRef.current = null; loadSequence.current++; openSequence.current++; setAccount(null); setRequests([]); setSupplementCounts({}); setSupplementErrors([]); setOutcomes({}); setOutcomesFailed(false); setLoading(false); setChecking(false); setEditor(undefined); setConfig(null); setHomeNotice(''); };
+  const clearView = () => { accountRef.current = null; loadSequence.current++; openSequence.current++; setAccount(null); setRequests([]); setSupplementCounts({}); setOpenSupplements({}); setSupplementErrors([]); setOutcomes({}); setOutcomesFailed(false); setLoading(false); setChecking(false); setEditor(undefined); setConfig(null); setHomeNotice(''); };
   const logout = () => { setPortalToken(null); clearView(); history.replaceState(history.state, '', location.pathname); setEntered(false); };
   useEffect(() => {
     let live = true;
@@ -94,7 +95,7 @@ export function PortalApp() {
     const owner = accountRef.current?.id; if (!owner) return;
     const sequence = ++loadSequence.current;
     const current = () => accountRef.current?.id === owner && loadSequence.current === sequence;
-    setLoading(true); setError(''); setSupplementErrors([]); setSupplementCounts({});
+    setLoading(true); setError(''); setSupplementErrors([]); setSupplementCounts({}); setOpenSupplements({});
     try {
       const values = await portalApi.get<PortalRequest[]>('/requests'); if (!current()) return; setRequests(values);
       const accepted = values.filter(item => item.status === 'ACCEPTED' && item.loanId);
@@ -106,9 +107,9 @@ export function PortalApp() {
       const outcomeMap: Record<string, PortalTracking> = {};
       tracked.forEach((result, index) => { if (result.status === 'fulfilled') outcomeMap[accepted[index].id] = result.value; });
       setOutcomes(outcomeMap); setOutcomesFailed(tracked.some(result => result.status === 'rejected'));
-      const counts: Record<string, number> = {}; const failures: string[] = [];
-      results.forEach((result, index) => { const item = accepted[index]; if (result.status === 'fulfilled') counts[item.id] = result.value.filter(supplement => supplement.status === 'PENDING').length; else failures.push(`${item.reference}: ${(result.reason as Error).message}`); });
-      setSupplementCounts(counts); setSupplementErrors(failures);
+      const counts: Record<string, number> = {}; const open: Record<string, number> = {}; const failures: string[] = [];
+      results.forEach((result, index) => { const item = accepted[index]; if (result.status === 'fulfilled') { counts[item.id] = result.value.filter(needsEnterprise).length; open[item.id] = result.value.filter(supplement => supplement.status === 'PENDING').length; } else failures.push(`${item.reference}: ${(result.reason as Error).message}`); });
+      setSupplementCounts(counts); setOpenSupplements(open); setSupplementErrors(failures);
     }
     catch (err) { if (current()) setError((err as Error).message); }
     finally { if (current()) setLoading(false); }
@@ -197,7 +198,7 @@ export function PortalApp() {
                         <small className="portal-next-action">{item.status === 'DRAFT' ? 'Tiếp tục khai và chuẩn bị tài liệu' : item.status === 'RETURNED' ? 'Xem những mục được yêu cầu chỉnh sửa' : item.status === 'ACCEPTED' ? 'Theo dõi kết quả và yêu cầu bổ sung' : item.status === 'CLOSED' ? `Ngân hàng đã đóng đề nghị${item.closedReason ? `: ${item.closedReason}` : ''}` : 'Đã gửi · Theo dõi tiến độ xử lý'}</small>
                         {item.status === 'ACCEPTED' && item.loanId && (
                           <small className="supplement-dashboard-status">
-                            {supplementCounts[item.id] === undefined ? (loading ? 'Đang tải tình trạng bổ sung…' : 'Chưa tải được tình trạng bổ sung') : supplementCounts[item.id] > 0 ? `${supplementCounts[item.id]} yêu cầu bổ sung đang mở` : 'Không có yêu cầu bổ sung đang mở'}
+                            {openSupplements[item.id] === undefined ? (loading ? 'Đang tải tình trạng bổ sung…' : 'Chưa tải được tình trạng bổ sung') : openSupplements[item.id] > 0 ? `${openSupplements[item.id]} yêu cầu bổ sung đang mở` : 'Không có yêu cầu bổ sung đang mở'}
                           </small>
                         )}
                       </div>

@@ -151,6 +151,17 @@ export function predictionHeadline(prediction: PredictionView, digits = 1): stri
   return `${alert?.label ?? prediction.riskLevel} · ${percent}`;
 }
 
+export interface RiskFacts { predictionStatus?: PredictionStatus | null; delayPredictions?: PredictionView[] | null; slaSummary?: SlaSummaryView | null }
+
+/** Khối nguy cơ trễ SLA: tình trạng SLA thực tế (tạm dừng, quá hạn) đứng trước dự báo đã lưu; khi đó lý do của dự báo không còn đúng nên không hiện. */
+export function riskView(loan: RiskFacts, digits = 1): { text: string; showReasons: boolean } {
+  if (loan.slaSummary?.waitingEnterprise) return { text: 'SLA tạm dừng', showReasons: false };
+  if (loan.slaSummary?.isOverdue) return { text: 'Quá hạn', showReasons: false };
+  const prediction = loan.delayPredictions?.[0];
+  if (!prediction || loan.predictionStatus === 'INCOMPATIBLE_PA1') return { text: predictionLabel(loan.predictionStatus), showReasons: false };
+  return { text: predictionHeadline(prediction, digits), showReasons: true };
+}
+
 /** Số giờ làm việc còn lại đến hạn SLA, ví dụ "còn 1 ngày 3 giờ"; hồ sơ tạm dừng hoặc quá hạn được nói rõ. */
 export function slaLeftText(item: { slaRemainingHours?: number | null; slaOverdue?: boolean; slaWaiting?: boolean }): string | null {
   if (item.slaWaiting) return 'SLA tạm dừng (chờ doanh nghiệp)';

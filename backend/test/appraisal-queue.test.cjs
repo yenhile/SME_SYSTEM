@@ -38,9 +38,8 @@ test('a legacy loan has no report but can be decided, so it waits for the decisi
   assert.deepEqual(classifyQueueRow(row('a',{businessPolicyVersion:null,appraisalReport:null}),false,authority),{group:'DECIDE',reason:'LEGACY'});
 });
 
-test('clarification, changed evidence, a missing report and an open conflict of interest cannot be decided yet',()=>{
+test('clarification, a missing report and an open conflict of interest wait for someone else',()=>{
   assert.deepEqual(classifyQueueRow(row('a',{appraisalReport:report('CLARIFICATION_REQUIRED')}),false,authority),{group:'CBTD',reason:'CLARIFICATION'});
-  assert.deepEqual(classifyQueueRow(row('a'),true,authority),{group:'CBTD',reason:'EVIDENCE_CHANGED'});
   assert.deepEqual(classifyQueueRow(row('a',{appraisalReport:null}),false,authority),{group:'CBTD',reason:'NO_REPORT'});
   assert.deepEqual(classifyQueueRow(row('a',{coordinationRequests:[{id:'r'}]}),false,authority),{group:'CBTD',reason:'CONFLICT'});
 });
@@ -87,7 +86,7 @@ test('the queue only looks at open loans at Thẩm định, whatever the request
   assert.equal(calls[0].where.completedAt,null);
 });
 
-test('a real evidence change moves the loan out of the decision tab',async()=>{
+test('a real evidence change keeps the loan with the authority and says why',async()=>{
   const {prisma}=harness([]);
   const loan=row('fresh');
   const hash=await freshHash(prisma,loan);
@@ -95,11 +94,8 @@ test('a real evidence change moves the loan out of the decision tab',async()=>{
   const changed=row('changed',{appraisalReport:report('SUBMITTED',{versions:[{evidenceHash:'other',sequence:1,submittedAt:new Date()}]})});
   const {service}=harness([fresh,changed]);
   const decide=await service.findAll(authority,{page:'1',queue:'DECIDE'});
-  assert.deepEqual(decide.items.map(item=>item.id),['fresh']);
-  assert.equal(decide.items[0].queueReason,'SUBMITTED');
-  const cbtd=await service.findAll(authority,{page:'1',queue:'CBTD'});
-  assert.deepEqual(cbtd.items.map(item=>item.id),['changed']);
-  assert.equal(cbtd.items[0].queueReason,'EVIDENCE_CHANGED');
+  assert.deepEqual(Object.fromEntries(decide.items.map(item=>[item.id,item.queueReason])),{fresh:'SUBMITTED',changed:'EVIDENCE_CHANGED'});
+  assert.equal(decide.groupCounts.CBTD,0);
 });
 
 test('an unreadable evidence file also counts as changed',async()=>{
@@ -107,8 +103,8 @@ test('an unreadable evidence file also counts as changed',async()=>{
   const hash=await freshHash(prisma,row('x'));
   const {service}=harness([row('x',{appraisalReport:report('SUBMITTED',{versions:[{evidenceHash:hash,sequence:1,submittedAt:new Date()}]})})],{documents:()=>[{id:'d',filePath:'missing-file.pdf',fileSize:1}]});
   const result=await service.findAll(authority,{page:'1',queue:'DECIDE'});
-  assert.equal(result.groupCounts.DECIDE,0);
-  assert.equal(result.groupCounts.CBTD,1);
+  assert.equal(result.items[0].queueReason,'EVIDENCE_CHANGED');
+  assert.equal(result.groupCounts.CBTD,0);
 });
 
 test('evidence is read only for loans that could otherwise be decided',async()=>{
